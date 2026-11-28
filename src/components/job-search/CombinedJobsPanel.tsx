@@ -644,8 +644,8 @@ export function CombinedJobsPanel({
         <div className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-xs text-foreground">
           <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" aria-hidden />
           <span>
-            No parsed resume on this account, so match scores are unavailable. Upload your resume in
-            the Tailor tab, then sync again.
+            We have not read a resume on this account, so match scores are unavailable. Upload your
+            resume in the Tailor tab, then sync again.
           </span>
         </div>
       )}
@@ -774,7 +774,7 @@ export function CombinedJobsPanel({
           </div>
           <p className="text-sm font-medium text-foreground">Tell us what you are looking for</p>
           <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">
-            Add the job titles you want in the search bar above, then press Search. Matching roles appear here.
+            Add the job titles you want in the search bar above, then press Search.
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
             <Button

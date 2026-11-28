@@ -217,7 +217,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       return {};
     } catch {
-      return { error: 'Failed to update profile.' };
+      return { error: "Couldn't update your profile." };
     }
   }, []);
 
@@ -232,7 +232,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       return {};
     } catch {
-      return { error: 'Failed to save preferences.' };
+      return { error: "Couldn't save your preferences." };
     }
   }, []);
 

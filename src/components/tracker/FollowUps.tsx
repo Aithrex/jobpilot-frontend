@@ -77,8 +77,7 @@ export default function FollowUps({
       {stale > 1 && (
         <div className="flex flex-wrap items-center gap-3 border-b border-border/60 bg-muted/40 px-3 py-2.5">
           <p className="min-w-0 flex-1 basis-56 text-body-sm text-foreground">
-            {stale} of these have waited more than {STALE_AFTER_DAYS} days. A reply that late is
-            rare.
+            {stale} of these have waited more than {STALE_AFTER_DAYS} days.
           </p>
           <Button
             size="sm"

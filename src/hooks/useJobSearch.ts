@@ -637,9 +637,7 @@ export function useJobSearch() {
       if (resp.data?.skipped) {
         toast.message('Already in your Auto Apply queue');
       } else {
-        toast.success('Queued for Auto Apply', {
-          description: 'Track progress under Apply → Auto-Apply. Mode controls whether we submit or wait for you.',
-        });
+        toast.success('Queued for Auto Apply');
       }
       return resp;
     } finally {

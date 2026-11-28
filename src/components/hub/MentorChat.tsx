@@ -38,7 +38,7 @@ export default function MentorChat({ dayKey, params }: MentorChatProps) {
           <Bot className="h-4 w-4" />
         </span>
         <div className="leading-tight">
-          <p className="text-sm font-semibold text-foreground">AI Mentor</p>
+          <p className="text-sm font-semibold text-foreground">AI mentor</p>
           <p className="text-caption-sm text-muted-foreground">Senior engineer · hints, not full solutions</p>
         </div>
       </div>

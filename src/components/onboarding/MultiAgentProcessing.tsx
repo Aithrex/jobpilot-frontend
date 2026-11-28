@@ -3,11 +3,11 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { Check, Loader2, FileText, Sparkles, Target, ShieldCheck, Lightbulb, LayoutDashboard } from 'lucide-react';
 
 const AGENTS = [
-  { icon: FileText, label: 'Reading your experience', sub: 'Parsing roles, dates, and impact' },
+  { icon: FileText, label: 'Reading your experience', sub: 'Roles, dates, and impact' },
   { icon: Sparkles, label: 'Extracting skills', sub: 'Building your skill graph' },
   { icon: Target, label: 'Matching target roles', sub: 'Finding the best-fit titles' },
   { icon: ShieldCheck, label: 'Scoring ATS readiness', sub: "Checking how recruiters' systems read you" },
-  { icon: Lightbulb, label: 'Spotting skill gaps', sub: 'Where a little learning unlocks more roles' },
+  { icon: Lightbulb, label: 'Spotting skill gaps', sub: 'Where a little learning opens more roles' },
   { icon: LayoutDashboard, label: 'Personalizing your workspace', sub: 'Tailoring every tab to you' },
 ];
 
@@ -46,9 +46,9 @@ export function MultiAgentProcessing({ active, done }: { active: boolean; done?:
     <div className="space-y-2.5">
       {/* Live region: screen readers hear the current agent as it advances. */}
       <div className="mb-1 text-center" role="status" aria-live="polite">
-        <p className="text-sm font-semibold">Your AI team is reviewing your resume</p>
+        <p className="text-sm font-semibold">Reading your resume</p>
         <p className="text-xs text-muted-foreground">
-          This can take up to a minute for detailed resumes.
+          This can take up to a minute.
         </p>
         <p className="sr-only">
           {done ? 'Resume processed.' : `${AGENTS[Math.min(stage, AGENTS.length - 1)].label}...`}

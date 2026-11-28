@@ -311,7 +311,7 @@ export default function OnboardingWizard() {
     if (res.error || !res.data || !hasParsed) {
       setResumeState('error');
       toast.error("Couldn't read that resume", {
-        description: res.error || 'We could not read that resume. Please try another file.',
+        description: res.error || 'Try another file.',
       });
       return;
     }
@@ -711,9 +711,9 @@ function ResumeStep({ state, defaults, onPick, onDropFile, onRetry, onCancel, on
         <Sparkles className="h-5 w-5" />
         <span className="text-xs font-semibold uppercase tracking-wide">Welcome to Aspirely</span>
       </div>
-      <h2 className="mt-1.5 text-xl font-bold tracking-tight">Upload your resume. We'll do the rest</h2>
+      <h2 className="mt-1.5 text-xl font-bold tracking-tight">Upload your resume</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        One upload personalizes your workspace and pre-fills your profile. No forms required.
+        One upload personalizes your workspace and pre-fills your profile.
       </p>
 
       <div className="mt-4 min-h-[260px]">
@@ -733,7 +733,7 @@ function ResumeStep({ state, defaults, onPick, onDropFile, onRetry, onCancel, on
                 <UploadCloud className="h-7 w-7" />
               </span>
               <span className="font-semibold">Drop your resume or tap to browse</span>
-              <span className="text-xs text-muted-foreground">PDF or Word · we never share it</span>
+              <span className="text-xs text-muted-foreground">PDF or Word · read by Google's AI, never sold</span>
             </button>
             <button
               type="button"
@@ -761,7 +761,7 @@ function ResumeStep({ state, defaults, onPick, onDropFile, onRetry, onCancel, on
         {state === 'error' && (
           <div className="flex flex-col items-center gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-8 text-center">
             <FileText className="h-8 w-8 text-destructive" />
-            <p className="text-sm">We couldn't read that file. Try a different PDF/Word resume.</p>
+            <p className="text-sm">We couldn't read that file. Try a different PDF or Word file.</p>
             <Button variant="outline" onClick={onRetry}><RotateCcw className="h-4 w-4" /> Try again</Button>
           </div>
         )}
@@ -833,9 +833,9 @@ function LinkedInStep({ connected, name, checking, connecting, onConnect, onBack
         <Linkedin className="h-5 w-5" />
         <span className="text-xs font-semibold uppercase tracking-wide">Connect LinkedIn</span>
       </div>
-      <h2 className="mt-1.5 text-xl font-bold tracking-tight">Bring your network along</h2>
+      <h2 className="mt-1.5 text-xl font-bold tracking-tight">Link your LinkedIn account</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Connecting LinkedIn lets Aspirely audit your profile and share wins on your behalf. Always with your review. Optional, and you can do it anytime.
+        Optional. No feature uses the link today, and Aspirely posts nothing to LinkedIn.
       </p>
 
       <div className="mt-4 min-h-[180px]">
@@ -849,14 +849,14 @@ function LinkedInStep({ connected, name, checking, connecting, onConnect, onBack
               <Check className="h-6 w-6" />
             </span>
             <p className="font-semibold">LinkedIn connected{name ? ` · ${name}` : ''}</p>
-            <p className="text-xs text-muted-foreground">You're all set. We'll never post without your say-so.</p>
+            <p className="text-xs text-muted-foreground">We'll never post without your say-so.</p>
           </div>
         ) : (
           <div className="rounded-2xl border border-border p-6">
             <ul className="space-y-2.5 text-sm">
-              <li className="flex items-start gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> Audit your headline &amp; about for recruiter appeal</li>
-              <li className="flex items-start gap-2"><Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> Draft and post wins. You always approve first</li>
-              <li className="flex items-start gap-2"><Linkedin className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> Keep your profile in sync with your target roles</li>
+              <li className="flex items-start gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> Aspirely reads your LinkedIn name to show the account is linked</li>
+              <li className="flex items-start gap-2"><Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> LinkedIn will ask you to allow posting. Aspirely does not post</li>
+              <li className="flex items-start gap-2"><Linkedin className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> Disconnect any time in Settings, under Integrations</li>
             </ul>
             <Button className="mt-5 w-full hover:bg-primary-hover" onClick={onConnect} disabled={connecting}>
               {connecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Linkedin className="h-4 w-4" />}
@@ -907,7 +907,7 @@ function QuestionsStep({ answers, defaults, update, saving, onBack, onSkip, onFi
       </div>
       <h2 className="mt-1.5 text-xl font-bold tracking-tight">A few quick things</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Pulled from your resume. Confirm or tweak. Nothing here is locked in.
+        Pulled from your resume. Confirm or change it.
       </p>
 
       <div className="mt-4 space-y-5 pb-2">

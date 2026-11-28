@@ -214,7 +214,7 @@ export function GuestCompletedState({
             <Card className={cn(view !== 'original' && 'hidden', 'lg:block')}>
               <CardContent className="p-5 sm:p-6">
                 <p className="mb-4 inline-flex rounded-full border border-border bg-muted/40 px-2.5 py-1 text-caption-sm font-semibold text-muted-foreground">
-                  Original, as parsed
+                  Original, as read
                 </p>
                 <ResumeBody resume={original!} />
               </CardContent>
@@ -245,7 +245,7 @@ export function GuestCompletedState({
       )}
 
       <SignupCta
-        title="You have used your guest tailoring. Nice work."
+        title="You have used your guest tailoring"
         body="Create a free account to save your work, see the full job workspace, and tailor up to 5 resumes per day."
       />
     </div>

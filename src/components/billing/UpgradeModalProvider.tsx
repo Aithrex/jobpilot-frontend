@@ -27,15 +27,13 @@ const TIERS: { id: PlanId; name: string; icon: typeof Zap; tagline: string; bull
     id: 'premium',
     name: 'Premium',
     icon: Zap,
-    tagline: 'For an active, serious job hunt',
+    tagline: 'For an active job hunt',
     bullets: [
       '30 tailored resumes / day',
       'Unlimited ATS scores & cover letters',
       'Batch tailoring (up to 10 at once)',
       'Interview Pattern Coach + trends',
       'Interview-fit analysis & salary percentiles',
-      'Personalized events feed',
-      'AI recruiter advisor',
       '5 active learning paths · 8 posts / mo',
     ],
   },
@@ -43,13 +41,11 @@ const TIERS: { id: PlanId; name: string; icon: typeof Zap; tagline: string; bull
     id: 'premium_plus',
     name: 'Premium+',
     icon: Crown,
-    tagline: 'Everything, unlimited. The full edge',
+    tagline: 'Everything, unlimited',
     bullets: [
       'Unlimited tailoring, ATS, cover letters & answers',
       'Predictive interview coaching + targeted drills',
       'Curated & early-access events',
-      'Advisor auto-actions',
-      'Negotiation scripts',
       'Unlimited learning paths + capstones',
       'Unlimited posts + history',
     ],
@@ -96,11 +92,11 @@ export function UpgradeModalProvider({ children }: { children: ReactNode }) {
               <span className="overline">Upgrade</span>
             </div>
             <DialogTitle className="mt-2 font-display text-headline-sm text-foreground">
-              {opts.title || 'Unlock your full job-hunt edge'}
+              {opts.title || 'Upgrade your plan'}
             </DialogTitle>
             <DialogDescription className="mt-1 max-w-prose text-sm text-muted-foreground">
               {opts.description ||
-                'Go beyond the free tier. More tailoring, deeper coaching, and the all-in-one tools that get you hired faster.'}
+                'More tailoring and deeper coaching than the free plan.'}
             </DialogDescription>
           </div>
 

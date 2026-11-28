@@ -66,7 +66,7 @@ const GROUPS: Group[] = [
     answers: [
       {
         q: 'Is Aspirely only for technology jobs?',
-        a: 'No. Aspirely works from what your resume actually says, in any field. How much it finds depends on which employers publish roles where you are looking, so it is deeper in some fields and cities than others. Upload a resume and see what comes back before you rely on it.',
+        a: 'No. Aspirely works from what your resume says, in any field. How much it finds depends on which employers publish roles where you are looking, so it is deeper in some fields and cities than others. Upload a resume and see what comes back before you rely on it.',
         evidence:
           'Matching runs off the parsed resume and the search you set; there is no field allowlist anywhere in the matching path.',
       },
@@ -102,8 +102,9 @@ const GROUPS: Group[] = [
       },
       {
         q: 'Can it help me grow while I search?',
-        a: 'That is the part most tools leave out. Interview preparation, the skill gaps your applications reveal, and a weekly read on where your search is actually going all sit alongside the search rather than after it.',
-        evidence: 'Interview, learning and copilot surfaces are live under /app/grow.',
+        a: 'Yes. The Learning Hub turns skill gaps into guided practice, and the Tracker shows your applications week by week.',
+        evidence:
+          'Learning Hub is live at /app/grow/learning (interview and copilot redirect to it in App.tsx). The week by week count is the Tracker Insights view (components/tracker/InsightsView.tsx).',
       },
     ],
   },

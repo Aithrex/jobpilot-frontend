@@ -600,7 +600,7 @@ describe('guest landing flow', () => {
 
     const alert = await screen.findByRole('alert');
 
-    expect(within(alert).getByText('We hit a snag reading your resume')).toBeInTheDocument();
+    expect(within(alert).getByText("Couldn't read your resume")).toBeInTheDocument();
 
     expect(within(alert).getByText('Upload failed hard')).toBeInTheDocument();
 

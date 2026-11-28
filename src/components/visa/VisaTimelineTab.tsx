@@ -155,7 +155,7 @@ export default function VisaTimelineTab() {
           </Badge>
         </div>
         <p className="max-w-prose text-sm text-muted-foreground">
-          Single source of truth for visa cliffs: OPT 90-day unemployment, STEM
+          Your visa deadlines in one place: OPT 90-day unemployment, STEM
           extension filing window, H-1B lottery deadlines. Your profile stays in
           your account. Nothing is shared.
         </p>
@@ -393,8 +393,7 @@ export default function VisaTimelineTab() {
           <Card className="border-dashed">
             <CardContent className="inline-flex w-full items-center justify-center gap-2 py-6 text-center text-sm text-muted-foreground">
               <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
-              No active cliffs in your timeline yet. Fill out your profile above
-              to populate.
+              No active cliffs in your timeline yet. Fill out your profile above.
             </CardContent>
           </Card>
         ) : (

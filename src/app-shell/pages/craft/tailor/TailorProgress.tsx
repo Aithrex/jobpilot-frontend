@@ -35,7 +35,7 @@ const STEPS: Array<{
     key: 'augment',
     phases: ['augmenting'],
     label: 'Optimize keywords & impact',
-    hint: 'Strengthening bullets and hardening for ATS',
+    hint: 'Strengthening bullets for ATS',
   },
   {
     key: 'verify',
@@ -91,7 +91,7 @@ export function TailorProgress({
             <p className="text-caption-sm text-muted-foreground">
               {elapsedSeconds >= 90
                 ? 'Taking longer than expected'
-                : 'Usually takes 30 to 60 seconds'}
+                : 'Working on it'}
             </p>
           </div>
         </div>

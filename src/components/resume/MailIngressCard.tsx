@@ -130,7 +130,7 @@ export function MailIngressCard() {
           <MailPlus className="mx-auto mb-2 h-5 w-5 text-primary" />
           <p className="text-sm font-medium">Get your personal capture address</p>
           <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
-            We'll generate an address and a ready-made Gmail filter so recruiter emails flow straight into your pipeline.
+            We generate an address and a Gmail filter that forwards recruiter emails to your pipeline.
           </p>
           <Button size="sm" className="mt-3 gap-1.5" disabled={provisioning} onClick={provision}>
             {provisioning ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}

@@ -120,7 +120,7 @@ export function Sponsorship({ onUpload }: { onUpload?: () => void } = {}) {
         <div className="grid gap-12 lg:grid-cols-12 lg:items-center lg:gap-16">
           <div className="lg:col-span-5">
             <h2 id="sponsorship-heading" className="pub-h2">
-              Need sponsorship? Know before you apply.
+              Know about sponsorship before you apply.
             </h2>
             <p className="pub-band-muted mt-5 max-w-[40ch] text-[1.125rem] leading-relaxed">
               The evidence is on every card, from public H-1B filings and the posting's own words.

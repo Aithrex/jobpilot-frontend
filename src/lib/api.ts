@@ -585,7 +585,7 @@ class ApiService {
       if (error instanceof Error && error.name === 'AbortError') {
         return { error: 'The export took too long. Please try again.' };
       }
-      return { error: error instanceof Error ? error.message : 'Network error' };
+      return { error: error instanceof Error ? error.message : 'We could not reach Aspirely. Check your connection and try again.' };
     }
   }
 
@@ -1378,7 +1378,7 @@ class ApiService {
         return { error: 'Upload timed out. Please try again.' };
       }
       return {
-        error: error instanceof Error ? error.message : 'Upload failed',
+        error: error instanceof Error ? error.message : 'We could not upload that file. Please try again.',
       };
     }
   }
@@ -1907,7 +1907,7 @@ class ApiService {
     } catch (error) {
       clearTimeout(timeoutId);
       return {
-        error: error instanceof Error ? error.message : 'Upload failed',
+        error: error instanceof Error ? error.message : 'We could not upload that file. Please try again.',
       };
     }
   }
@@ -2074,7 +2074,7 @@ class ApiService {
       signal?.removeEventListener('abort', onExternalAbort);
       if (signal?.aborted) return { error: 'Canceled' };
       return {
-        error: error instanceof Error ? error.message : 'Upload failed',
+        error: error instanceof Error ? error.message : 'We could not upload that file. Please try again.',
       };
     }
   }
@@ -2381,7 +2381,7 @@ class ApiService {
         errorPayload: submitResp.errorPayload,
       };
     }
-    if (!submitResp.data?.job_id) return { error: 'Failed to submit regeneration job' };
+    if (!submitResp.data?.job_id) return { error: 'We could not start that. Please try again.' };
 
     return this.pollJob<{
       tailored_resume: import('../types/resume').TailoredFullResume;
@@ -2465,7 +2465,7 @@ class ApiService {
       30000,
     );
     if (submitResp.error) return { error: submitResp.error };
-    if (!submitResp.data?.job_id) return { error: 'Failed to submit verification' };
+    if (!submitResp.data?.job_id) return { error: 'We could not start that. Please try again.' };
     return this.pollJob<{ verification: import('../types/resume').ResumeVerification }>(
       submitResp.data.job_id,
       120000,
@@ -2645,15 +2645,15 @@ class ApiService {
         }),
       });
       if (!resp.ok) {
-        const err = await resp.json().catch(() => ({ error: 'Download failed' }));
-        return { error: err.error || 'Download failed' };
+        const err = await resp.json().catch(() => ({ error: 'We could not download that file. Please try again.' }));
+        return { error: err.error || 'We could not download that file. Please try again.' };
       }
       const blob = await resp.blob();
       const cd = resp.headers.get('Content-Disposition') || '';
       const match = cd.match(/filename="?([^"]+)"?/);
       return { data: blob, filename: match?.[1] || 'cover_letter.pdf' };
     } catch (e) {
-      return { error: e instanceof Error ? e.message : 'Download failed' };
+      return { error: e instanceof Error ? e.message : 'We could not download that file. Please try again.' };
     }
   }
 
@@ -2723,7 +2723,7 @@ class ApiService {
         headers,
       },
     );
-    if (!response.ok) throw new Error('Download failed');
+    if (!response.ok) throw new Error('We could not download that file. Please try again.');
     return response.blob();
   }
 
@@ -2801,7 +2801,7 @@ class ApiService {
     } catch (error) {
       clearTimeout(timeoutId);
       return {
-        error: error instanceof Error ? error.message : 'Download failed',
+        error: error instanceof Error ? error.message : 'We could not download that file. Please try again.',
       };
     }
   }
@@ -3797,7 +3797,7 @@ class ApiService {
     if (submit.error) {
       return { error: submit.error, status: submit.status, errorPayload: submit.errorPayload };
     }
-    if (!submit.data?.job_id) return { error: 'Failed to start referral draft' };
+    if (!submit.data?.job_id) return { error: 'We could not start that. Please try again.' };
     return this.pollJob<{ message: string }>(submit.data.job_id, 120000, signal);
   }
 
@@ -3831,7 +3831,7 @@ class ApiService {
       return { data } as ApiResponse<import('../types/referrals').LinkedInDiff>;
     } catch (error) {
       clearTimeout(timeoutId);
-      return { error: error instanceof Error ? error.message : 'Upload failed' };
+      return { error: error instanceof Error ? error.message : 'We could not upload that file. Please try again.' };
     }
   }
 
@@ -4315,7 +4315,7 @@ class ApiService {
         errorPayload: submitResp.errorPayload,
       };
     }
-    if (!submitResp.data?.job_id) return { error: 'Failed to start Workday search' };
+    if (!submitResp.data?.job_id) return { error: 'We could not start the search. Please try again.' };
     // A cold full-catalog fan-out can take several minutes on Lambda; poll up
     // to the function's 15-min ceiling. Matches stream in via onPartial the
     // whole time, so the wait is visible, not a spinner.
@@ -4357,7 +4357,7 @@ class ApiService {
         errorPayload: submitResp.errorPayload,
       };
     }
-    if (!submitResp.data?.job_id) return { error: 'Failed to start career-pages search' };
+    if (!submitResp.data?.job_id) return { error: 'We could not start the search. Please try again.' };
     return this.pollJob<import('../types/jobs').WorkdayJobsResult>(
       submitResp.data.job_id,
       900000,
@@ -4397,7 +4397,7 @@ class ApiService {
         errorPayload: submitResp.errorPayload,
       };
     }
-    if (!submitResp.data?.job_id) return { error: 'Failed to start MNC search' };
+    if (!submitResp.data?.job_id) return { error: 'We could not start the search. Please try again.' };
     return this.pollJob<import('../types/jobs').WorkdayJobsResult>(
       submitResp.data.job_id,
       900000,
@@ -4476,7 +4476,7 @@ class ApiService {
       return this.pollJob<SearchResponse>(resp.data.job_id, 300000, opts?.signal);
     }
 
-    if (!resp.data) return { error: 'Tech feed search returned no data', status: resp.status };
+    if (!resp.data) return { error: 'We could not load those jobs. Please try again.', status: resp.status };
     return { data: resp.data, status: resp.status };
   }
 
@@ -4632,6 +4632,13 @@ class ApiService {
 
   async getAdminTechFeedOps() {
     return this.request<Record<string, unknown>>('/admin/ops/tech-feed');
+  }
+
+  /** Job listings received from browsers, per account and day, plus fleet coverage. */
+  async getAdminRadarOps(days = 7) {
+    return this.request<import('../types/radar').RadarOps>(
+      `/admin/ops/browser-radar?days=${encodeURIComponent(String(days))}`,
+    );
   }
 
   /** Who is waiting for Gmail, who has been added, and how many places are used. */

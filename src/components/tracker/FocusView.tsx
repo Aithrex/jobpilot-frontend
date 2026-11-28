@@ -66,7 +66,6 @@ export default function FocusView({
         </p>
         <p className="mx-auto mt-1 max-w-sm text-body-sm text-muted-foreground">
           No email updates to confirm, no unanswered questions, nothing due and nobody to chase.
-          Your applications are still there when you want to look at them.
         </p>
         <Button variant="outline" size="sm" className="mt-4" onClick={onShowAll}>
           See all applications

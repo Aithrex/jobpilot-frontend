@@ -293,7 +293,7 @@ export function ApifyKeyCard({ onChange, forceOpenSignal }: ApifyKeyCardProps) {
             className="gap-1 text-caption-sm text-muted-foreground hover:text-foreground"
           >
             {helpOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-            How do I get an Apify key?
+            Get an Apify key
           </Button>
           {helpOpen && (
             <ol className="mt-2 space-y-1.5 rounded-lg border border-border/40 bg-muted/20 p-3 text-caption-sm leading-snug text-muted-foreground">

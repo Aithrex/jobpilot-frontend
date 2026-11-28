@@ -512,8 +512,8 @@ export default function TailorPage() {
       if (combined.status === 403) {
         upgrade.open({
           feature: 'tailor',
-          title: 'Unlock more tailoring',
-          description: 'Upgrade to keep tailoring resumes to every role you apply to.',
+          title: 'Upgrade for more tailoring',
+          description: 'Upgrade to keep tailoring.',
         });
         setTailorError('');
         return;
@@ -535,7 +535,7 @@ export default function TailorPage() {
       }
       if (combined.status === 409) {
         setTailorError(
-          'That resume has not finished parsing yet. Wait a moment or pick another.',
+          'We are still reading that resume. Wait a moment or pick another.',
         );
         return;
       }
@@ -543,7 +543,7 @@ export default function TailorPage() {
       return;
     }
     if (!combined.data?.jd_analysis || !combined.data?.tailored_resume) {
-      setTailorError('Failed to tailor resume.');
+      setTailorError("We couldn't tailor your resume. Try again.");
       return;
     }
     refreshUsage();
@@ -721,7 +721,7 @@ export default function TailorPage() {
       if (resp.status === 403) {
         upgrade.open({
           feature: 'tailor',
-          title: 'Unlock more regenerations',
+          title: 'Upgrade for more regenerations',
           description: 'Upgrade to keep refining your tailored resumes.',
         });
         setRegenError('');
@@ -798,7 +798,7 @@ export default function TailorPage() {
         if (resp.status === 403) {
           upgrade.open({
             feature: 'cover_letter',
-            title: 'Unlock cover letters',
+            title: 'Upgrade for cover letters',
             description: 'Upgrade to generate a tailored cover letter for every role.',
           });
           return;

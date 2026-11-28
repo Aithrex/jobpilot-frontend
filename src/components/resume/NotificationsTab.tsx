@@ -121,7 +121,7 @@ export default function NotificationsTab() {
           {saving && <RefreshCw className="h-3.5 w-3.5 animate-spin text-muted-foreground" />}
         </div>
         <p className="max-w-xl text-sm text-muted-foreground">
-          Choose what we tell you about, where, and when. No noise you didn't ask for.
+          Choose what we tell you about, where and when.
         </p>
       </div>
 
@@ -254,7 +254,7 @@ export default function NotificationsTab() {
 
       {/* Unsubscribe */}
       <div className="flex items-center justify-between rounded-2xl border border-border/70 bg-muted/30 p-4">
-        <p className="text-xs text-muted-foreground">Want to stop everything at once?</p>
+        <p className="text-xs text-muted-foreground">Stops every notification at once.</p>
         <Button variant="outline" size="sm" onClick={unsubscribe}>Unsubscribe from all</Button>
       </div>
     </div>

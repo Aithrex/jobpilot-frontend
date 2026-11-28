@@ -13,9 +13,9 @@ interface JobAnalysisModalProps {
 }
 
 const ACTION_TITLES: Record<string, string> = {
-  summarize: 'Job Summary',
-  missing_skills: 'Skills Gap Analysis',
-  cover_letter: 'Cover Letter',
+  summarize: 'Job summary',
+  missing_skills: 'Skill gaps',
+  cover_letter: 'Cover letter',
 };
 
 export function JobAnalysisModal({ open, onOpenChange, job, action }: JobAnalysisModalProps) {
@@ -78,7 +78,7 @@ export function JobAnalysisModal({ open, onOpenChange, job, action }: JobAnalysi
         {result && (
           <div className="flex justify-end pt-2 border-t">
             <Button size="sm" variant="outline" onClick={handleCopy}>
-              {copied ? 'Copied!' : 'Copy'}
+              {copied ? 'Copied' : 'Copy'}
             </Button>
           </div>
         )}

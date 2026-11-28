@@ -866,7 +866,7 @@ export default function CareerCopilotTab() {
             </p>
             {!hasResume && (
               <p className="mt-1 text-sm text-warning">
-                No parsed resume. Upload in <strong>My Resumes</strong> for grounded answers.
+                No resume read yet. Upload in <strong>My Resumes</strong> for grounded answers.
               </p>
             )}
           </div>
@@ -946,7 +946,7 @@ export default function CareerCopilotTab() {
                       <Sparkles className="h-4 w-4" /> Start with a play or ask anything
                     </div>
                     <ul className="ml-1 list-inside list-disc space-y-1.5 text-caption">
-                      <li>Tailor bullets to a JD (paste one below).</li>
+                      <li>Tailor bullets to a job description (paste one below).</li>
                       <li>Generate a cold email + LinkedIn connect sequence for a target company.</li>
                       <li>Scaffold a portfolio project with milestones.</li>
                       <li>Create a PPT outline for a presentation.</li>

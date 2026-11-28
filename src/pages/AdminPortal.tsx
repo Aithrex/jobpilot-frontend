@@ -9,6 +9,7 @@ import { FeedbackPanel } from './admin/FeedbackPanel';
 import { QuotasPanel } from './admin/QuotasPanel';
 import { TechFeedOpsPanel } from './admin/TechFeedOpsPanel';
 import { GmailAccessPanel } from './admin/GmailAccessPanel';
+import { RadarPanel } from './admin/RadarPanel';
 
 type Tab =
   | 'overview'
@@ -16,6 +17,7 @@ type Tab =
   | 'quotas'
   | 'feedback'
   | 'gmail'
+  | 'radar'
   | 'techfeed';
 
 // ─── Types ────────────────────────────────────────────────────────────────
@@ -484,7 +486,7 @@ function RecentlyActiveUsers({
       <EmptyHero
         icon={<Icon.Users c="w-5 h-5" />}
         title="No one has used the app yet"
-        subtitle="Once visitors register and start using features, you'll see them here in real time."
+        subtitle="People appear here once they register and use the app."
       />
     );
   }
@@ -755,7 +757,8 @@ const NAV_ITEMS: { key: Tab; label: string; icon: React.ComponentType<{ c?: stri
   { key: 'quotas',       label: 'Quotas',         icon: Icon.Bolt },
   { key: 'feedback',     label: 'Feedback',       icon: Icon.Doc },
   { key: 'gmail',        label: 'Gmail access',   icon: Icon.Users },
-  { key: 'techfeed',     label: 'Tech feed',      icon: Icon.Bolt },
+  { key: 'radar',        label: 'Radar uploads',  icon: Icon.Bolt },
+  { key: 'techfeed',    label: 'Tech feed',      icon: Icon.Bolt },
 ];
 
 function Sidebar({
@@ -776,7 +779,7 @@ function Sidebar({
           <Icon.Sparkle c="w-4 h-4 text-primary-foreground" />
         </div>
         <div>
-          <p className="text-sm font-bold text-foreground leading-tight">Admin Suite</p>
+          <p className="text-sm font-bold text-foreground leading-tight">Admin suite</p>
           <p className="text-caption-sm text-muted-foreground leading-tight">Super-admin console</p>
         </div>
       </div>
@@ -862,7 +865,7 @@ function MobileTopNav({ tab, setTab, onSignOut, onBackToApp }: {
           <div className="h-8 w-8 rounded-lg bg-primary flex items-center justify-center" aria-hidden="true">
             <Icon.Sparkle c="w-4 h-4 text-primary-foreground" />
           </div>
-          <span className="text-sm font-bold text-foreground">Admin Suite</span>
+          <span className="text-sm font-bold text-foreground">Admin suite</span>
         </div>
         <div className="flex items-center gap-1">
           <button type="button" onClick={onBackToApp} title="Back to app" aria-label="Back to app"
@@ -1044,12 +1047,13 @@ export default function AdminPortal() {
   }
 
   const tabMeta: Record<Tab, { title: string; subtitle: string }> = {
-    overview:     { title: 'Overview',       subtitle: 'System health, pipeline, and activity at a glance.' },
+    overview:     { title: 'Overview',       subtitle: 'Pipeline and activity across the platform.' },
     users:        { title: 'Users',          subtitle: `${stats?.total_users ?? 0} registered · ${stats?.users_7d ?? 0} this week` },
     quotas:       { title: 'Quotas',         subtitle: 'Daily tailor limits per user. Raise for active job hunts.' },
-    feedback:     { title: 'Feedback',       subtitle: 'User-submitted notes, bugs, and ideas. Respond and resolve.' },
+    feedback:     { title: 'Feedback',       subtitle: 'Notes, bugs and ideas from users.' },
     gmail:        { title: 'Gmail access',   subtitle: 'People waiting to connect Gmail, and the addresses already added at Google.' },
-    techfeed:     { title: 'Tech feed ops',  subtitle: 'Coverage, queues, and health. Aggregate counts only.' },
+    radar:        { title: 'Radar uploads',  subtitle: 'Job listings sent by browser extensions, and how much of Workday they cover.' },
+    techfeed:     { title: 'Tech feed ops', subtitle: 'Coverage, queues, and health. Aggregate counts only.' },
   };
 
   return (
@@ -1116,6 +1120,8 @@ export default function AdminPortal() {
                   <FeedbackPanel />
                 ) : tab === 'gmail' ? (
                   <GmailAccessPanel />
+                ) : tab === 'radar' ? (
+                  <RadarPanel />
                 ) : (
                   <TechFeedOpsPanel />
                 )}
@@ -1240,7 +1246,7 @@ function OverviewPanel({ stats, users, onSelectUser }: {
   const funnelStages = [
     { label: 'Registered', value: stats.total_users },
     { label: 'Parsed resume', value: stats.total_parsed_resumes },
-    { label: 'Tailored a JD', value: stats.total_tailoring_sessions },
+    { label: 'Tailored a resume', value: stats.total_tailoring_sessions },
     { label: 'Applied', value: appliedCount, color: 'bg-primary/40' },
     { label: 'Interviewing', value: interviewing, color: 'bg-signal/35' },
     { label: 'Offer', value: offers, color: 'bg-success/35' },
@@ -1272,15 +1278,15 @@ function OverviewPanel({ stats, users, onSelectUser }: {
     <div className="space-y-8">
       {/* Primary KPIs */}
       <div>
-        <SectionHeading title="Snapshot" subtitle="High-level metrics across the platform." />
+        <SectionHeading title="Snapshot" />
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           <KPICard
-            label="Total Users" value={fmtNum(stats.total_users)}
+            label="Total users" value={fmtNum(stats.total_users)}
             sub={`+${stats.users_7d} this week · +${stats.users_30d} this month`}
             icon={<Icon.Users c="w-4 h-4" />} color="indigo" trend={usersTrend}
           />
           <KPICard
-            label="Tailoring Sessions" value={fmtNum(stats.total_tailoring_sessions)}
+            label="Tailoring sessions" value={fmtNum(stats.total_tailoring_sessions)}
             sub={`+${stats.tailoring_7d} this week · avg ATS score ${avgAts ?? EMPTY_VALUE}`}
             icon={<Icon.Bolt c="w-4 h-4" />} color="violet" trend={tailoringTrend}
             sparklineData={days.map(d => d.value)}
@@ -1291,7 +1297,7 @@ function OverviewPanel({ stats, users, onSelectUser }: {
             icon={<Icon.Briefcase c="w-4 h-4" />} color="emerald"
           />
           <KPICard
-            label="Prep Packs" value={fmtNum(stats.total_interview_prep_packs)}
+            label="Prep packs" value={fmtNum(stats.total_interview_prep_packs)}
             sub={`${stats.total_tailoring_sessions > 0 ? Math.round((stats.total_interview_prep_packs / stats.total_tailoring_sessions) * 100) : 0}% of sessions`}
             icon={<Icon.Brain c="w-4 h-4" />} color="rose"
           />
@@ -1345,7 +1351,7 @@ function OverviewPanel({ stats, users, onSelectUser }: {
             ) : <p className="text-xs text-muted-foreground italic">No role data yet.</p>}
           </Card>
           <Card>
-            <SectionHeading title="Top companies" subtitle="JDs users targeted most." />
+            <SectionHeading title="Top companies" subtitle="By job descriptions tailored for." />
             {topCompanies.length > 0 ? (
               <div className="space-y-3">
                 {topCompanies.map(([label, value]) => (
@@ -1361,15 +1367,15 @@ function OverviewPanel({ stats, users, onSelectUser }: {
       <div>
         <SectionHeading title="Storage & versioning" subtitle="How resume files are cached across the new versioning model." />
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-          <KPICard label="Parsed Resumes" value={fmtNum(stats.total_parsed_resumes)} sub="Structured JSON extracts" icon={<Icon.Doc c="w-4 h-4" />} color="emerald" />
-          <KPICard label="Base Uploads" value={fmtNum(stats.total_base_resumes)} sub="Original uploads on S3" icon={<Icon.Upload c="w-4 h-4" />} color="amber" />
+          <KPICard label="Parsed resumes" value={fmtNum(stats.total_parsed_resumes)} sub="Structured JSON extracts" icon={<Icon.Doc c="w-4 h-4" />} color="emerald" />
+          <KPICard label="Base uploads" value={fmtNum(stats.total_base_resumes)} sub="Original uploads" icon={<Icon.Upload c="w-4 h-4" />} color="amber" />
           <KPICard label="Cached PDFs" value={fmtNum(stats.cached_pdf_files)} sub={`${fmtNum(stats.cached_docx_files)} DOCX · ${fmtNum(stats.total_versions)} versions`} icon={<Icon.Doc c="w-4 h-4" />} color="cyan" />
           <KPICard label="Legacy downloads" value={fmtNum(stats.legacy_generated_resumes)} sub="Pre-refactor user_resumes rows" icon={<Icon.Download c="w-4 h-4" />} color="rose" />
         </div>
         <Card className="mt-4">
           <SectionHeading title="Storage utilization" subtitle="Relative scale of each artifact type." />
           <div className="space-y-3">
-            <HBar label="Base uploads (S3)" value={stats.total_base_resumes} max={storageMax} color="amber" />
+            <HBar label="Base uploads" value={stats.total_base_resumes} max={storageMax} color="amber" />
             <HBar label="Cached PDFs (tailored)" value={stats.cached_pdf_files} max={storageMax} color="cyan" />
             <HBar label="Cached DOCXs (tailored)" value={stats.cached_docx_files} max={storageMax} color="violet" />
             <HBar label="Versions tracked" value={stats.total_versions} max={storageMax} color="indigo" />
@@ -1637,7 +1643,7 @@ function UserDetailDrawer({ detail, onBack }: { detail: UserDetail; onBack: () =
 
   const sections: { key: typeof section; label: string; count?: number }[] = [
     { key: 'overview',  label: 'Overview' },
-    { key: 'resume',    label: 'Parsed Resume', count: parsed_resume ? 1 : 0 },
+    { key: 'resume',    label: 'Parsed resume', count: parsed_resume ? 1 : 0 },
     { key: 'files',     label: 'Files', count: base_resumes.length + generated_resumes.length },
     { key: 'tailoring', label: 'Tailoring', count: tailoring_records.length },
   ];
@@ -2155,7 +2161,7 @@ function AdminLoginForm() {
           <div className="mx-auto h-14 w-14 rounded-2xl bg-primary flex items-center justify-center mb-5 shadow-panel" aria-hidden="true">
             <Icon.Sparkle c="w-6 h-6 text-primary-foreground" />
           </div>
-          <h1 className="font-display text-h1 text-foreground">Admin Portal</h1>
+          <h1 className="font-display text-h1 text-foreground">Admin portal</h1>
           <p className="text-sm text-muted-foreground mt-1.5">Sign in with your admin credentials</p>
         </div>
 
@@ -2190,7 +2196,7 @@ function AdminLoginForm() {
                 <span aria-hidden="true" className="h-4 w-4 border-2 border-primary-foreground border-t-transparent rounded-full animate-spin" />
                 Signing in...
               </span>
-            ) : 'Sign In'}
+            ) : 'Sign in'}
           </button>
         </form>
       </motion.div>

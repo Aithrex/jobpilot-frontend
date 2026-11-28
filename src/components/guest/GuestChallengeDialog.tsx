@@ -179,8 +179,7 @@ export function GuestChallengeDialog({
   </DialogTitle>
   <DialogDescription>
   Traffic from your network tripped our anti-abuse checks. Complete this
-  check and we will pick up exactly where you left off. Nothing you have
-  done is lost.
+  check and we will pick up where you left off.
   </DialogDescription>
   </DialogHeader>
 

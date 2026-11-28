@@ -237,7 +237,7 @@ export default function ResumeDashboard({ onStartTailoring }: ResumeDashboardPro
               <div className="h-1 rounded-full bg-muted overflow-hidden">
                 <div className="h-full w-3/5 rounded-full bg-primary animate-pulse" />
               </div>
-              <p className="text-xs text-muted-foreground mt-1">Uploading and parsing&hellip;</p>
+              <p className="text-xs text-muted-foreground mt-1">Uploading and reading your resume&hellip;</p>
             </div>
           )}
           {uploadError && <p className="text-sm text-destructive mt-2">{uploadError}</p>}

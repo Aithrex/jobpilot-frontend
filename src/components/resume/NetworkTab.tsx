@@ -44,7 +44,7 @@ export default function NetworkTab() {
     <div className="mx-auto max-w-3xl space-y-6 p-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-h2 text-foreground">Turn wins into a personal brand</h2>
+          <h2 className="font-display text-h2 text-foreground">Post about your wins</h2>
           <p className="text-sm text-muted-foreground">Draft audience-tailored posts about what you built, learned, or won.</p>
         </div>
         <Button onClick={() => setComposer({ open: true, event: null })}>

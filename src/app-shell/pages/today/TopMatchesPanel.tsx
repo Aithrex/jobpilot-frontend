@@ -183,7 +183,7 @@ export function TopMatchesPanel() {
       <PanelEmpty
         icon={Upload}
         title="Tell us what you are looking for"
-        body="Matches come from your resume. Add one (or set your target job titles) and roles will start showing up here every morning."
+        body="Matches come from your resume. Add one (or set your target job titles) and roles will start showing up here."
         action={
           <Link
             to={RESUME_HREF}
@@ -231,7 +231,7 @@ export function TopMatchesPanel() {
     body = (
       <PanelEmpty
         icon={Briefcase}
-        title="Ready when you are"
+        title="No scan yet"
         body="Run a scan and the strongest roles for your resume will land here."
         action={
           <button
@@ -323,7 +323,7 @@ export function TopMatchesPanel() {
               employers
             </>
           )}
-          . This list keeps improving.
+          .
         </p>
       )}
 

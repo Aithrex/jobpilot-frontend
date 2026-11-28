@@ -547,7 +547,7 @@ function GapsScene() {
 /* ── 5. Privacy mask ──────────────────────────────────────────────────── */
 
 const CONTACT = [
-  { label: 'Name', value: 'Your name' },
+  { label: 'Link', value: 'linkedin.com/in/you' },
   { label: 'Email', value: 'you@example.com' },
   { label: 'Phone', value: '(555) 010-0199' },
 ] as const;
@@ -628,8 +628,8 @@ function PrivacyScene() {
           What the AI model is sent
         </label>
         <p className="text-[0.875rem] leading-relaxed text-ink-muted">
-          Your work goes through. Your name, email and phone do not, and nothing is used for
-          training.
+          Your work history and your name go through. Your email, phone and profile links do not.
+          Aspirely does not use your content to train AI models.
         </p>
       </div>
     </div>
@@ -718,7 +718,7 @@ export function Features() {
         <div className="grid gap-x-12 gap-y-10 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-4">
             <h2 id="features-heading" className="pub-h2">
-              Built for the parts other tools skip.
+              More than a job search.
             </h2>
 
             <div

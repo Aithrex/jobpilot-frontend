@@ -205,7 +205,7 @@ export function GuestJobDetail({
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
               <span>
                 This uses your <span className="font-semibold">one free guest tailor</span> on{' '}
-                {match.title} at {match.company}. You get the result as a polished PDF and DOCX, and
+                {match.title} at {match.company}. You get a PDF and a DOCX, and
                 IntegrityGuard keeps your real employers, titles, dates, and skills.
               </span>
             </p>
@@ -245,7 +245,7 @@ export function GuestJobDetail({
               >
                 Create a free account
               </Link>{' '}
-              to save this work and unlock 5 tailors a day.
+              to save this work and tailor up to 5 resumes per day.
             </p>
           </div>
         )}

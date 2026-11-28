@@ -216,8 +216,7 @@ function Waiting({
         <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-muted/60 px-3 py-2.5">
           <p className="min-w-0 flex-1 basis-56 text-body-sm text-foreground">
             {stale} {stale === 1 ? 'application has' : 'applications have'} waited more than{' '}
-            {STALE_AFTER_DAYS} days. A reply that late is rare, and closing them keeps your numbers
-            honest.
+            {STALE_AFTER_DAYS} days. Closing them keeps your numbers honest.
           </p>
           <Button variant="outline" size="sm" disabled={closing} onClick={onCloseStale}>
             {closing ? 'Closing...' : `Mark ${stale} as no response`}

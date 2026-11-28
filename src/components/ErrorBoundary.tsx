@@ -52,9 +52,6 @@ export class ErrorBoundary extends Component<Props, State> {
           <Card className="max-w-md w-full">
             <CardHeader>
               <h1 className="font-display text-h1 text-foreground">Something went wrong</h1>
-              <p className="text-ink-muted text-sm">
-                An unexpected error occurred. You can try refreshing the page.
-              </p>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
               <Button onClick={this.handleReset} variant="outline">

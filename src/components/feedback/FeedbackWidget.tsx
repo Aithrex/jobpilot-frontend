@@ -47,7 +47,7 @@ const TYPE_LABELS: Record<FeedbackType, string> = {
 };
 
 const TYPE_PLACEHOLDERS: Record<FeedbackType, string> = {
-  general: "What's on your mind? Anything that worked well, broke, or felt off...",
+  general: "Tell me what worked, broke or felt off.",
   idea: "Describe the feature or change you'd like to see.",
   bug: "What happened, what did you expect, and how can I reproduce it?",
   quota_bump:
@@ -82,7 +82,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
       toast.error(resp.error || "Couldn't send your feedback. Please try again in a moment.");
       return;
     }
-    toast.success("Thanks. Feedback received. I read every one.");
+    toast.success("Feedback sent. I read every one.");
     setMessage("");
     setOpen(false);
   };

@@ -65,7 +65,7 @@ export function JobTrustBadge({
           </ul>
         ) : (
           <p className="mt-1 text-xs text-muted-foreground">
-            Every posting is screened for scam &amp; ghost-job signals. Tap "Deep-scan" for a detailed check.
+            This posting was checked for scam and ghost-job signals. Tap "Deep-scan" for a detailed check.
           </p>
         )}
       </TooltipContent>

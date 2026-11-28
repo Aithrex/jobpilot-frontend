@@ -54,7 +54,7 @@ export function RequirementsChips({
         <div className="flex items-center gap-2 flex-wrap">
           <Sparkles className="w-4 h-4 text-primary" aria-hidden="true" />
           <span className="text-caption-sm uppercase tracking-wider font-semibold text-muted-foreground">
-            Extracted Requirements
+            Extracted requirements
           </span>
           <span className="text-caption-sm text-muted-foreground">
             · auto-detected from job posting

@@ -160,7 +160,7 @@ export function SmartFiltersInline() {
             <div className="flex flex-wrap items-center gap-2">
               <Wand2 className="h-3.5 w-3.5 text-primary" aria-hidden />
               <p className="overline">
-                Smart Filters from your resume
+                Smart filters from your resume
               </p>
               {suggestions.preset_tags.slice(0, 2).map((tag) => {
                 return (
