@@ -76,7 +76,7 @@ export const MATCH: Capability = {
   id: 'match',
   name: 'Match',
   status: 'available',
-  blurb: 'Upload a resume and see up to 5 genuinely best-fit openings, with the reason for each.',
+  blurb: 'Upload a resume and see up to 5 best-fit openings, with the reason for each.',
   evidence:
     'guest_jobs_max=5 server-enforced (platform_config_service.py:39; guest_service.py:870,969,1397). Live behind GUEST_ONBOARDING_ENABLED=true (lambda.tf:93).',
 };

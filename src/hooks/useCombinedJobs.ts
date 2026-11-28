@@ -276,7 +276,7 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
         if (quiet) return false;
         setStates((s) => ({
           ...s,
-          [key]: { ...s[key], loading: false, error: resp.error ?? 'Scan failed' },
+          [key]: { ...s[key], loading: false, error: resp.error ?? 'We could not finish the search. Please try again.' },
         }));
         return false;
       }

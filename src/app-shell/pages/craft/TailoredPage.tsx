@@ -172,7 +172,7 @@ export default function TailoredPage() {
     if (hasRegensOnly) chips.push({ key: 'regens', label: 'Multi-version', clear: () => setHasRegensOnly(false) });
     if (quickPreset) {
       const names: Record<HistoryPreset, string> = {
-        week: 'This week', month: 'Last 30 days', highAts: 'High match 80+', needsWork: 'Needs work',
+        week: 'This week', month: 'Last 30 days', highAts: 'ATS score 80+', needsWork: 'Needs work',
         multiVersion: 'Multi-version', offers: 'Offers', interviewing: 'Interviewing', pending: 'Due soon',
       };
       chips.push({ key: 'preset', label: names[quickPreset], clear: () => setQuickPreset(null) });
@@ -414,7 +414,7 @@ export default function TailoredPage() {
               {([
                 ['newest', 'Newest'],
                 ['oldest', 'Oldest'],
-                ['ats', 'Best match'],
+                ['ats', 'ATS score'],
               ] as [SortKey, string][]).map(([k, lbl]) => (
                 <button
                   key={k}
@@ -457,7 +457,7 @@ export default function TailoredPage() {
               // with a hairline between groups. Order and behaviour unchanged.
               { k: 'week',          label: 'This week',      count: presetCounts.week,         icon: CalendarDays,   group: 'time' },
               { k: 'month',         label: 'Last 30 days',   count: presetCounts.month,        icon: CalendarRange,  group: 'time' },
-              { k: 'highAts',       label: 'Strong match (80+)', count: presetCounts.highAts,  icon: Sparkles,       group: 'score' },
+              { k: 'highAts',       label: 'ATS score 80+',      count: presetCounts.highAts,  icon: Sparkles,       group: 'score' },
               { k: 'needsWork',     label: 'Needs work',     count: presetCounts.needsWork,    icon: Wrench,         group: 'score' },
               { k: 'interviewing',  label: 'Interviewing',   count: presetCounts.interviewing, icon: MessagesSquare, group: 'stage' },
               { k: 'offers',        label: 'Offers',         count: presetCounts.offers,       icon: Flame,          group: 'stage' },
@@ -603,7 +603,7 @@ export default function TailoredPage() {
       ) : (
         <div className="space-y-2.5">
           {records.map(rec => {
-            const title = rec.jd_analysis?.job_title || 'Untitled Role';
+            const title = rec.jd_analysis?.job_title || 'Untitled role';
             const company = rec.jd_analysis?.company;
             const ats = atsOverall(rec.ats_scores);
             const isOpen = expanded.has(rec.record_id);

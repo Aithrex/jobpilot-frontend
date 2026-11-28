@@ -135,7 +135,7 @@ export function GuestResultsDashboard({
         <PhaseAnnouncer message={phaseIndex >= 0 ? MATCH_PHASES[phaseIndex].label : null} />
         <WorkingHeader
           stage={stage}
-          hint="This runs the same full scan signed-in members get, across every source in parallel. A first scan can take a few minutes; repeat visits are instant."
+          hint="This is the same full scan signed-in members get. A first scan can take a few minutes."
         />
         <PhaseStepper phases={MATCH_PHASES} activeKey={progress?.phase ?? null} />
 

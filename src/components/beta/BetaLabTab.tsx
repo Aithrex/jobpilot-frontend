@@ -47,7 +47,7 @@ export default function BetaLabTab() {
     setBrief({ kind: 'loading' });
     const resp = await apiService.getMorningBrief();
     if (resp.error || !resp.data?.ok) {
-      setBrief({ kind: 'error', message: resp.error || 'Failed to build briefing.' });
+      setBrief({ kind: 'error', message: resp.error || "Couldn't build the briefing." });
       return;
     }
     setBrief({
@@ -66,7 +66,7 @@ export default function BetaLabTab() {
     setSimilar({ kind: 'loading' });
     const resp = await apiService.findSimilarRoles(similarJd.trim());
     if (resp.error || !resp.data?.ok) {
-      setSimilar({ kind: 'error', message: resp.error || resp.data?.error || 'Failed.' });
+      setSimilar({ kind: 'error', message: resp.error || resp.data?.error || "Couldn't find similar roles." });
       return;
     }
     setSimilar({
@@ -80,7 +80,7 @@ export default function BetaLabTab() {
     setAb({ kind: 'loading' });
     const resp = await apiService.getAbTelemetry();
     if (resp.error || !resp.data?.ok) {
-      setAb({ kind: 'error', message: resp.error || 'Failed to load telemetry.' });
+      setAb({ kind: 'error', message: resp.error || "Couldn't load your stats." });
       return;
     }
     setAb({
@@ -109,9 +109,8 @@ export default function BetaLabTab() {
           </Badge>
         </div>
         <p className="max-w-prose text-sm text-muted-foreground">
-          Experiments that aren't ready for the main flow. Working ones run on
-          click; "Coming soon" cards are scoped and ranked, just not built yet.
-          Send feedback. These decisions reshape the roadmap.
+          Experiments that are not ready for the main flow. "Coming soon" cards
+          are not built yet.
         </p>
       </div>
 
@@ -127,8 +126,8 @@ export default function BetaLabTab() {
               <WorkingBadge />
             </div>
             <CardDescription className="text-caption">
-              One-screen briefing of what to do today. Synthesizes follow-ups,
-              interviews, saved roles, daily cadence.
+              A one-screen briefing of what to do today, from your follow-ups,
+              interviews, saved roles and daily cadence.
             </CardDescription>
           </CardHeader>
           <CardContent aria-live="polite">
@@ -141,7 +140,7 @@ export default function BetaLabTab() {
             {brief.kind === 'loading' && (
               <p className="inline-flex items-center gap-1.5 text-caption text-muted-foreground" role="status">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                Synthesizing your agenda...
+                Building your brief...
               </p>
             )}
             {brief.kind === 'done' && (
@@ -182,13 +181,13 @@ export default function BetaLabTab() {
             <div className="flex items-center justify-between gap-2">
               <CardTitle className="inline-flex items-center gap-2 text-title-sm">
                 <Compass className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                JD to similar roles
+                Job description to similar roles
               </CardTitle>
               <WorkingBadge />
             </div>
             <CardDescription className="text-caption">
-              Paste a JD you like. Surfaces matching saved/recent roles by
-              skill-token overlap.
+              Paste a job description you like. Shows saved and recent roles
+              with overlapping skills.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -228,8 +227,7 @@ export default function BetaLabTab() {
                   )}
                   {similar.results.length === 0 ? (
                     <p className="text-caption text-muted-foreground">
-                      No matches in your saved roles. Save more jobs from the pipeline
-                      to seed the index.
+                      No matches in your saved roles. Save more jobs, then try again.
                     </p>
                   ) : (
                     <ul className="space-y-1">
@@ -301,7 +299,7 @@ export default function BetaLabTab() {
             {ab.kind === 'loading' && (
               <p className="inline-flex items-center gap-1.5 text-caption text-muted-foreground" role="status">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                Crunching tailoring records...
+                Loading your stats...
               </p>
             )}
             {ab.kind === 'done' && (
@@ -371,7 +369,7 @@ export default function BetaLabTab() {
         <StubCard
           icon={<Bot className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
           title="AI Co-Applicant Agent"
-          description="The agent loop: scrape, rank, tailor, reach out, fill apply form, flash-prep, thank-you. You show up to interviews."
+          description="The agent loop: scrape, rank, tailor, reach out, fill apply form, flash-prep, thank-you."
           eta="6+ weeks"
           onNotify={() => notify('AI Co-Applicant')}
         />
@@ -389,15 +387,15 @@ export default function BetaLabTab() {
         <StubCard
           icon={<BellRing className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
           title="Personal Brand Auto-Engine"
-          description="Weekly LinkedIn post + blog draft + GitHub README updates from your commits. Flips you from applying to being recruited."
+          description="Weekly LinkedIn post + blog draft + GitHub README updates from your commits."
           eta="8 weeks"
           onNotify={() => notify('Brand Engine')}
         />
       </div>
 
       <p className="max-w-prose border-t border-border pt-3 text-caption text-muted-foreground">
-        Beta features may be unstable or change behavior. Disable them by simply
-        not opening this tab. The rest of the app is unaffected.
+        Beta features may be unstable or change behavior. To avoid them, do not
+        open this tab. The rest of the app is unaffected.
       </p>
     </div>
   );

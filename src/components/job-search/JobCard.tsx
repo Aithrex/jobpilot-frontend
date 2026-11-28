@@ -382,7 +382,7 @@ export function JobCard({
       else if (r.trust_band === 'caution') toast.warning(scanTitle, { description });
       else toast.success(scanTitle, { description });
     } catch {
-      toast.error("Couldn't scan this posting. Please try again.");
+      toast.error("Couldn't scan this posting");
     } finally {
       setScanning(false);
     }

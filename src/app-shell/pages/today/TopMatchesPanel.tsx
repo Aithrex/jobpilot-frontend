@@ -231,7 +231,7 @@ export function TopMatchesPanel() {
     body = (
       <PanelEmpty
         icon={Briefcase}
-        title="Ready when you are"
+        title="No scan yet"
         body="Run a scan and the strongest roles for your resume will land here."
         action={
           <button
@@ -323,7 +323,7 @@ export function TopMatchesPanel() {
               employers
             </>
           )}
-          . This list keeps improving.
+          .
         </p>
       )}
 

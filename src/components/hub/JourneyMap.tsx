@@ -174,14 +174,6 @@ export default function JourneyMap({ journey, selectedSeasonId, onSelect }: Jour
             );
           })}
         </ul>
-
-        {/* Tail hint — the series continues. */}
-        <div className="relative mt-1 flex items-center gap-3 pl-[7px] text-xs text-muted-foreground">
-          <span className="grid h-6 w-6 place-items-center rounded-full border border-dashed border-border">
-            <Sparkles className="h-3 w-3" />
-          </span>
-          <span>More chapters ahead as your career grows…</span>
-        </div>
       </div>
     </div>
   );

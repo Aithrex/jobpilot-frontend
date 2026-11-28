@@ -99,7 +99,7 @@ function GhostsCard({
 
       {ghosts.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border px-4 py-8 text-center">
-          <p className="text-sm text-muted-foreground">No silent applications. You're on top of it.</p>
+          <p className="text-sm text-muted-foreground">No silent applications.</p>
           {onNavigate && (
             <Button variant="link" size="sm" className="mt-1 h-auto p-0 text-primary" onClick={() => onNavigate("applications")}>
               View all applications <ArrowRight className="ml-1 h-3 w-3" />
@@ -249,7 +249,7 @@ export default function PipelineTab({ onNavigate }: PipelineTabProps) {
             <h2 className="font-display text-h2 text-foreground">Pipeline intelligence</h2>
           </div>
           <p className="max-w-prose text-sm text-muted-foreground">
-            Where your applications convert, which have gone quiet, and how you stack up. Honestly.
+            Where your applications convert, which have gone quiet, and how you stack up.
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={load} disabled={loading} className="gap-1.5">
@@ -285,7 +285,7 @@ export default function PipelineTab({ onNavigate }: PipelineTabProps) {
           {!funnel && !ghosts && !cohort && (
             <div className="rounded-2xl border border-dashed border-border py-14 text-center">
               <Send className="mx-auto mb-2 h-5 w-5 text-muted-foreground" />
-              <p className="text-sm text-muted-foreground">Apply to a few roles to unlock your pipeline analytics.</p>
+              <p className="text-sm text-muted-foreground">Apply to a few roles to see your pipeline analytics.</p>
             </div>
           )}
 

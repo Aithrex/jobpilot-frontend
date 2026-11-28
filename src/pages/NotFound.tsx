@@ -15,18 +15,18 @@ export default function NotFoundPage() {
           <p aria-hidden="true" className="font-display text-display-lg tabular-nums text-primary">
             404
           </p>
-          <h1 className="font-display text-h1 text-foreground">Page Not Found</h1>
+          <h1 className="font-display text-h1 text-foreground">Page not found</h1>
           <p className="text-body-md text-ink-muted">
-            The page you're looking for doesn't exist or may have been moved.
+            This page does not exist or has moved.
           </p>
         </div>
 
         <div className="flex flex-col justify-center gap-3 sm:flex-row">
           <Button asChild>
-            <Link to="/">Return Home</Link>
+            <Link to="/">Return home</Link>
           </Button>
           <Button variant="outline" onClick={() => window.history.back()}>
-            Go Back
+            Go back
           </Button>
         </div>
       </div>

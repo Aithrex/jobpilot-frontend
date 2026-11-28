@@ -72,7 +72,7 @@ export default function AchievementReveal({ achievement, onDismiss }: Achievemen
               <Award className="h-8 w-8" />
             </motion.div>
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Achievement Unlocked
+              Achievement unlocked
             </p>
             <h3 className="mt-1 text-xl font-extrabold gradient-text">{achievement.title}</h3>
             <p className="mt-1.5 text-sm text-muted-foreground">{achievement.description}</p>
@@ -85,7 +85,7 @@ export default function AchievementReveal({ achievement, onDismiss }: Achievemen
               onClick={onDismiss}
               className="mt-4 block w-full rounded-lg border border-border py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
-              Nice!
+              Nice
             </button>
           </motion.div>
         </motion.div>

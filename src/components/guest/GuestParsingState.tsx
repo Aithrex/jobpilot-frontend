@@ -87,7 +87,7 @@ export function GuestParsingState({
   if (error) {
     return (
       <div className={className}>
-        <ErrorCard title="We hit a snag reading your resume" body={error}>
+        <ErrorCard title="Couldn't read your resume" body={error}>
           {canRetry && <Button onClick={onRetry}>Try again</Button>}
           <Button variant="outline" onClick={onChooseAnother}>
             Choose another file

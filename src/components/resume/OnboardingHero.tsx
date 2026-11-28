@@ -55,18 +55,18 @@ export default function OnboardingHero({
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 mb-3">
           <Sparkles className="w-3.5 h-3.5 text-primary" />
           <span className="text-xs font-medium text-primary">
-            AI-Powered Resume Tailoring
+            AI resume tailoring
           </span>
         </div>
         <h2 className="text-2xl sm:text-3xl font-bold text-foreground mb-3 leading-tight">
-          Land more interviews with a<br />
+          Tailor your resume<br />
           <span className="brand-gradient bg-clip-text text-transparent">
-            perfectly tailored resume
+            to each job description
           </span>
         </h2>
         <p className="text-sm text-muted-foreground max-w-lg mx-auto leading-relaxed">
-          Upload your resume once, paste any job description, and get an
-          ATS-optimized version tailored to that specific role in seconds.
+          Upload your resume once, paste a job description, and get a
+          version tailored to that role.
         </p>
       </div>
       <div className="rounded-2xl border border-border bg-card/60 backdrop-blur-sm shadow-panel p-5 sm:p-6">
@@ -85,7 +85,7 @@ export default function OnboardingHero({
             {
               n: 2,
               icon: <Clipboard className="w-5 h-5" />,
-              l: "Paste JD",
+              l: "Paste job description",
               d: "Paste the job description you're targeting",
             },
             {
@@ -160,8 +160,8 @@ export default function OnboardingHero({
             Get started: upload your resume
           </p>
           <p className="text-sm text-muted-foreground mb-5 max-w-sm">
-            Drop your PDF or DOCX here or click below. We'll parse it and
-            prepare it for tailoring.
+            Drop your PDF or DOCX here or click below. We'll read it and
+            get it ready for tailoring.
           </p>
           {uploading ? (
             <div className="w-full max-w-xs space-y-2">
@@ -172,14 +172,14 @@ export default function OnboardingHero({
                 />
               </div>
               <p className="text-xs text-muted-foreground">
-                Parsing your resume...
+                Reading your resume...
               </p>
             </div>
           ) : (
             <label className="cursor-pointer">
               <span className="inline-flex items-center gap-2 px-6 py-3 rounded-lg text-sm font-medium text-primary-foreground bg-primary hover:bg-primary/90 shadow-soft transition-colors duration-200">
                 <UploadCloud className="w-4 h-4" />
-                Choose File
+                Choose file
               </span>
               <input
                 type="file"
@@ -204,17 +204,17 @@ export default function OnboardingHero({
         {[
           {
             icon: <Search className="w-4 h-4 text-primary" />,
-            l: "ATS Keyword Matching",
+            l: "ATS keyword matching",
             d: "Scanned against 6+ ATS systems",
           },
           {
             icon: <Sparkles className="w-4 h-4 text-primary" />,
-            l: "AI-Powered Tailoring",
+            l: "AI tailoring",
             d: "Optimizes content for the role",
           },
           {
             icon: <FileDown className="w-4 h-4 text-primary" />,
-            l: "PDF & DOCX Export",
+            l: "PDF and DOCX export",
             d: "Download in any format",
           },
         ].map((f) => (

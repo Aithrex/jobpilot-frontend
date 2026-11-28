@@ -13,7 +13,7 @@ const STARTERS: string[] = [
   "What's the most likely tough question I'll get? Walk me through a defence.",
   "Pretend you're the hiring manager. Ask me a tough question and let me answer.",
   "Suggest 5 questions I should ask the interviewer.",
-  "Where are my biggest gaps vs this JD, and how do I close them verbally?",
+  "Where are my biggest gaps vs this job description, and how do I close them verbally?",
 ];
 
 export default function CoachChat({
@@ -88,7 +88,7 @@ export default function CoachChat({
           <div className="w-9 h-9 rounded-lg bg-primary text-primary-foreground flex items-center justify-center shadow-soft" aria-hidden="true"><GraduationCap className="h-5 w-5" /></div>
           <div>
             <p className="text-sm font-semibold text-foreground">AI interview coach</p>
-            <p className="text-xs text-muted-foreground">Grounded in this JD + your resume · remembers the full conversation</p>
+            <p className="text-xs text-muted-foreground">Grounded in this job description + your resume · remembers the full conversation</p>
             <AiDisclosure className="mt-0.5" />
           </div>
         </div>
@@ -105,7 +105,7 @@ export default function CoachChat({
         {!loading && messages.length === 0 && (
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground leading-relaxed">
-              Ask anything grounded in your resume and this JD. Your coach remembers the conversation.
+              Ask anything grounded in your resume and this job description. Your coach remembers the conversation.
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {STARTERS.map((s, i) => (

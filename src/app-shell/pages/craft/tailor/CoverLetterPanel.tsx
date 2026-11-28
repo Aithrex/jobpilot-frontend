@@ -133,8 +133,8 @@ export function CoverLetterPanel({
           <div className="flex items-start gap-3 rounded-container border border-primary/20 bg-primary/5 p-4">
             <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
             <p className="text-xs leading-relaxed text-muted-foreground">
-              We'll write a personalized 3 to 4 paragraph cover letter tailored
-              to <span className="font-semibold text-foreground">{jobTitle}</span>
+              We'll write a 3 to 4 paragraph cover letter
+              for <span className="font-semibold text-foreground">{jobTitle}</span>
               {hasCompany ? (
                 <>
                   {' '}

@@ -35,7 +35,7 @@ const STEPS: Array<{
     key: 'augment',
     phases: ['augmenting'],
     label: 'Optimize keywords & impact',
-    hint: 'Strengthening bullets and hardening for ATS',
+    hint: 'Strengthening bullets for ATS',
   },
   {
     key: 'verify',

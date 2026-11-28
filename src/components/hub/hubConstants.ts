@@ -30,21 +30,21 @@ export const STATE_META: Record<
     badge: "bg-success/10 text-success border-success/25",
   },
   current: {
-    label: "Current Challenge",
+    label: "Current challenge",
     dot: "bg-primary text-primary-foreground",
     ring: "border-primary/50",
     text: "text-primary",
     badge: "bg-primary/10 text-primary border-primary/30",
   },
   unlocking_soon: {
-    label: "Unlocking Soon",
+    label: "Unlocking soon",
     dot: "bg-warning text-warning-foreground",
     ring: "border-warning/40",
     text: "text-warning",
     badge: "bg-warning/10 text-warning border-warning/25",
   },
   available_tomorrow: {
-    label: "Available Soon",
+    label: "Available soon",
     dot: "bg-muted text-muted-foreground",
     ring: "border-border",
     text: "text-muted-foreground",
@@ -58,7 +58,7 @@ export const STATE_META: Record<
     badge: "bg-muted text-muted-foreground border-border",
   },
   coming_soon: {
-    label: "Coming Soon",
+    label: "Coming soon",
     dot: "bg-muted text-muted-foreground",
     ring: "border-dashed border-border",
     text: "text-muted-foreground",

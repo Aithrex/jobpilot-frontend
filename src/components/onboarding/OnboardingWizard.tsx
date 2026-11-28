@@ -311,7 +311,7 @@ export default function OnboardingWizard() {
     if (res.error || !res.data || !hasParsed) {
       setResumeState('error');
       toast.error("Couldn't read that resume", {
-        description: res.error || 'We could not read that resume. Please try another file.',
+        description: res.error || 'Try another file.',
       });
       return;
     }
@@ -711,9 +711,9 @@ function ResumeStep({ state, defaults, onPick, onDropFile, onRetry, onCancel, on
         <Sparkles className="h-5 w-5" />
         <span className="text-xs font-semibold uppercase tracking-wide">Welcome to Aspirely</span>
       </div>
-      <h2 className="mt-1.5 text-xl font-bold tracking-tight">Upload your resume. We'll do the rest</h2>
+      <h2 className="mt-1.5 text-xl font-bold tracking-tight">Upload your resume</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        One upload personalizes your workspace and pre-fills your profile. No forms required.
+        One upload personalizes your workspace and pre-fills your profile.
       </p>
 
       <div className="mt-4 min-h-[260px]">
@@ -761,7 +761,7 @@ function ResumeStep({ state, defaults, onPick, onDropFile, onRetry, onCancel, on
         {state === 'error' && (
           <div className="flex flex-col items-center gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-8 text-center">
             <FileText className="h-8 w-8 text-destructive" />
-            <p className="text-sm">We couldn't read that file. Try a different PDF/Word resume.</p>
+            <p className="text-sm">We couldn't read that file. Try a different PDF or Word file.</p>
             <Button variant="outline" onClick={onRetry}><RotateCcw className="h-4 w-4" /> Try again</Button>
           </div>
         )}
@@ -835,7 +835,7 @@ function LinkedInStep({ connected, name, checking, connecting, onConnect, onBack
       </div>
       <h2 className="mt-1.5 text-xl font-bold tracking-tight">Bring your network along</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Connecting LinkedIn lets Aspirely audit your profile and share wins on your behalf. Always with your review. Optional, and you can do it anytime.
+        Connecting LinkedIn lets Aspirely audit your profile and share wins on your behalf. Always with your review. Optional.
       </p>
 
       <div className="mt-4 min-h-[180px]">
@@ -849,7 +849,7 @@ function LinkedInStep({ connected, name, checking, connecting, onConnect, onBack
               <Check className="h-6 w-6" />
             </span>
             <p className="font-semibold">LinkedIn connected{name ? ` · ${name}` : ''}</p>
-            <p className="text-xs text-muted-foreground">You're all set. We'll never post without your say-so.</p>
+            <p className="text-xs text-muted-foreground">We'll never post without your say-so.</p>
           </div>
         ) : (
           <div className="rounded-2xl border border-border p-6">
@@ -907,7 +907,7 @@ function QuestionsStep({ answers, defaults, update, saving, onBack, onSkip, onFi
       </div>
       <h2 className="mt-1.5 text-xl font-bold tracking-tight">A few quick things</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Pulled from your resume. Confirm or tweak. Nothing here is locked in.
+        Pulled from your resume. Confirm or change it.
       </p>
 
       <div className="mt-4 space-y-5 pb-2">

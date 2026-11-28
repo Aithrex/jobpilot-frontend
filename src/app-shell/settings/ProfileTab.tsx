@@ -240,7 +240,7 @@ export default function ProfileTab() {
     recruiterReadyScore >= 85
       ? "Recruiter-ready"
       : recruiterReadyScore >= 70
-        ? "Good, but improve"
+        ? "Nearly there"
         : "Needs improvement";
 
   const topGaps = validationChecks.filter((c) => !c.ok).map((c) => c.msg).slice(0, 5);
@@ -358,7 +358,7 @@ export default function ProfileTab() {
           </div>
         ) : (
           <p className="mt-4 text-caption text-success">
-            Excellent. Your profile settings are strong and ready for high-quality personalization.
+            No gaps found.
           </p>
         )}
       </section>
@@ -627,7 +627,7 @@ export default function ProfileTab() {
             <div className="min-w-0">
               <p className="text-label-md text-foreground">Auto-fix suggestions</p>
               <p className="mt-0.5 max-w-prose text-caption text-muted-foreground">
-                Generate industry-style wording for Portfolio Focus and Constraints based on your profile.
+                Generate wording for portfolio focus and constraints from your profile.
               </p>
             </div>
             <Button type="button" variant="outline" size="sm" onClick={generateAutoFixSuggestions}>
@@ -638,7 +638,7 @@ export default function ProfileTab() {
           {autoFixPreview && (
             <div className="mt-4 space-y-3" role="region" aria-label="Suggested wording">
               <div>
-                <p className="text-label-md text-foreground">Portfolio Focus suggestion</p>
+                <p className="text-label-md text-foreground">Portfolio focus suggestion</p>
                 <p className="mt-1 max-w-prose whitespace-pre-wrap text-caption leading-relaxed text-ink-muted">
                   {autoFixPreview.portfolioFocus}
                 </p>

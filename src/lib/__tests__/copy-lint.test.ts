@@ -1,6 +1,7 @@
 /**
  * The copy lint (scripts/copy-lint.mjs) is the CI gate for the house rule that
- * user-visible text carries no dash punctuation and no accented letters. The
+ * user-visible text carries no dash punctuation, no accented letters and no
+ * banned hype phrases. The
  * first block pins what the lint does and does not flag; the last test runs it
  * over the whole of src/ and expects nothing, so a regression fails CI.
  */
@@ -97,6 +98,50 @@ describe('copy lint: what it leaves alone', () => {
   });
 });
 
+describe('copy lint: banned phrases', () => {
+  it('flags hype words in every position it reads, whatever the case', () => {
+    expect(kinds(`export const A = () => <p>A seamless way to apply</p>;`)).toEqual(['banned phrase']);
+    expect(kinds(`export const A = () => <b title="Supercharge your search" />;`)).toEqual(['banned phrase']);
+    expect(kinds(`toast.success('Effortlessly saved');`, 'x.ts')).toEqual(['banned phrase']);
+    expect(kinds(`const x = { title: 'POWERFUL filters', id: 'powerful' };`, 'x.ts')).toEqual(['banned phrase']);
+    expect(kinds(`flash('A game-changing, cutting-edge form filler');`, 'extension/content.js')).toEqual(['banned phrase', 'banned phrase']);
+    expect(kinds(`<h1>Streamline your search</h1><p title="Empowering job seekers">x</p>`, 'public/x.html')).toEqual(['banned phrase', 'banned phrase']);
+  });
+
+  it('flags every word on the list', () => {
+    const words = [
+      'seamless', 'seamlessly', 'effortless', 'powerful', 'supercharged', 'delve', 'cutting edge',
+      'revolutionize', 'revolutionary', 'game changer', 'empower', 'streamlined', 'elevate',
+      'leveraging', 'leverage your network', 'harness the data', 'unlock your potential',
+      'unlock more tailoring', 'take your resume to the next level', "in today's job market",
+      'tailored to your unique goals', 'not just a tracker, but a coach',
+    ];
+    for (const w of words) {
+      expect(kinds(`const title = ${JSON.stringify(`Aspirely: ${w}`)};`, 'x.ts'), w).toContain('banned phrase');
+    }
+  });
+
+  it('matches whole words and phrases only, and leaves plain uses alone', () => {
+    const plain = [
+      'Your tailored resume', 'A robust retry queue', 'Use a password unique to this employer',
+      'Landscape page layout', 'Finish this chapter to unlock the next one', 'Unlocks in 2 days',
+      'Your leverage in this negotiation', 'Elevated permissions', '120 XP to the next level',
+      "In today's board", 'Whether you are authorized to work in the US or need sponsorship',
+      'Not just yet', 'Seamlessness', 'Powerfully',
+    ];
+    for (const p of plain) {
+      expect(kinds(`const title = ${JSON.stringify(p)};`, 'x.ts'), p).toEqual([]);
+    }
+  });
+
+  it('ignores code positions and honors copy-lint-ignore with a reason', () => {
+    expect(kinds(`export const A = () => <div className="seamless" data-testid="powerful" />;`)).toEqual([]);
+    expect(kinds(`// a seamless comment\nif (mode === 'effortless') {}`, 'x.ts')).toEqual([]);
+    expect(kinds(`// copy-lint-ignore: quoting a job posting\nconst title = 'Seamless';`, 'x.ts')).toEqual([]);
+    expect(kinds(`// copy-lint-ignore:\nconst title = 'Seamless';`, 'x.ts')).toEqual(['banned phrase']);
+  });
+});
+
 describe('copy lint: extension JS and HTML pages', () => {
   it('checks extension scripts like TS', () => {
     expect(kinds(`flash('Saved ${EM} nice');`, 'extension/content.js')).toEqual(['em dash']);
@@ -109,7 +154,7 @@ describe('copy lint: extension JS and HTML pages', () => {
 });
 
 describe('copy lint: src/, extension/ and public/', () => {
-  it('finds no dash punctuation or accented letters in user-visible strings', () => {
+  it('finds no dash punctuation, accented letters or banned phrases in user-visible strings', () => {
     const found = lintTree().map(formatViolation);
     expect(found, `Rewrite these by hand (see scripts/copy-lint.mjs):\n${found.join('\n')}`).toEqual([]);
   });

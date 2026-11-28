@@ -105,7 +105,7 @@ export function GuestProfileReveal({
             {profile.first_name ? `${profile.first_name}, here is` : 'Here is'} what we understood
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Built only from what your resume actually says. Nothing invented.
+            Built only from what your resume says.
           </p>
         </div>
         {extractedPhrases.length > 0 && (

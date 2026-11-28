@@ -86,7 +86,7 @@ export default function AnalyticsPanel({ params }: AnalyticsPanelProps) {
   if (!data) {
     return (
       <div className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-        Complete your first challenge to unlock analytics.
+        Complete your first challenge to see your analytics.
       </div>
     );
   }
@@ -95,7 +95,7 @@ export default function AnalyticsPanel({ params }: AnalyticsPanelProps) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-xs text-muted-foreground">Career Path</p>
+          <p className="text-xs text-muted-foreground">Career path</p>
           <p className="text-lg font-bold text-foreground">{data.career_path}</p>
         </div>
         {data.estimated_completion_date ? (
@@ -107,20 +107,20 @@ export default function AnalyticsPanel({ params }: AnalyticsPanelProps) {
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        <StatCard icon={CalendarCheck} label="Current Day" value={`${data.current_day} / ${data.total_days}`} />
+        <StatCard icon={CalendarCheck} label="Current day" value={`${data.current_day} / ${data.total_days}`} />
         <StatCard icon={Percent} label="Completion" value={`${data.completion_pct}%`} sub={`${data.completed_count} tickets`} />
-        <StatCard icon={Flame} label="Current Streak" value={data.current_streak} sub="days" />
-        <StatCard icon={Trophy} label="Longest Streak" value={data.longest_streak} sub="days" />
-        <StatCard icon={Clock} label="Learning Hours" value={data.learning_hours} />
-        <StatCard icon={CheckCircle2} label="Tasks Completed" value={data.tasks_completed} />
-        <StatCard icon={Hammer} label="Projects Built" value={data.projects_built} />
+        <StatCard icon={Flame} label="Current streak" value={data.current_streak} sub="days" />
+        <StatCard icon={Trophy} label="Longest streak" value={data.longest_streak} sub="days" />
+        <StatCard icon={Clock} label="Learning hours" value={data.learning_hours} />
+        <StatCard icon={CheckCircle2} label="Tasks completed" value={data.tasks_completed} />
+        <StatCard icon={Hammer} label="Projects built" value={data.projects_built} />
         <StatCard icon={Rocket} label="Level" value={data.level} sub={`${data.xp.toLocaleString()} XP`} />
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="rounded-xl border border-border bg-card p-4">
           <h4 className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-foreground">
-            <History className="h-4 w-4 text-primary" /> Challenge History
+            <History className="h-4 w-4 text-primary" /> Challenge history
           </h4>
           {data.challenge_history.length === 0 ? (
             <p className="text-sm text-muted-foreground">No completed challenges yet.</p>
@@ -145,7 +145,7 @@ export default function AnalyticsPanel({ params }: AnalyticsPanelProps) {
 
         <div className="rounded-xl border border-border bg-card p-4">
           <h4 className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-foreground">
-            <Activity className="h-4 w-4 text-primary" /> Recent Activity
+            <Activity className="h-4 w-4 text-primary" /> Recent activity
           </h4>
           {data.recent_activity.length === 0 ? (
             <p className="text-sm text-muted-foreground">Nothing yet. Your activity will show up here.</p>

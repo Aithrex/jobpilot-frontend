@@ -167,8 +167,8 @@ export function JobFitDetails({ job, className }: JobFitDetailsProps) {
         <p className="text-caption leading-relaxed text-muted-foreground">{band.meaning}</p>
         {scored && (
           <p className="text-caption leading-relaxed text-muted-foreground" data-testid="fit-not-odds">
-            Fit compares your resume with what this posting asks for. It is not your chance of
-            getting an interview.
+            The match score compares your resume with what this posting asks for. It is not your
+            chance of getting an interview.
           </p>
         )}
       </div>
@@ -177,8 +177,8 @@ export function JobFitDetails({ job, className }: JobFitDetailsProps) {
         /* The honest "no verdict" state, with the fix attached. */
         <div className="space-y-2 rounded-control border border-dashed border-border bg-muted/40 p-3">
           <p className="text-caption leading-relaxed text-foreground">
-            A fit score compares this posting&apos;s stated requirements against your resume. We
-            could not do that here, usually because there is no parsed resume on your account yet,
+            A match score compares this posting&apos;s stated requirements against your resume. We
+            could not do that here, usually because we have not read a resume on your account yet,
             or because this employer&apos;s posting did not publish readable requirements.
           </p>
           <Link
@@ -256,7 +256,7 @@ export function JobFitDetails({ job, className }: JobFitDetailsProps) {
       <p className="flex items-start gap-1.5 border-t border-border/60 pt-3 text-caption-sm leading-relaxed text-muted-foreground">
         <Info className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
         <span>
-          Scored 0-100 against the requirements this posting actually published.{' '}
+          Scored 0-100 against the requirements this posting published.{' '}
           {AUTO_APPLY_GATE} and above is a good match. Review the requirements before applying.
         </span>
       </p>

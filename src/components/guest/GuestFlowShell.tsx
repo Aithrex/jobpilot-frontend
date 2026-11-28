@@ -147,7 +147,7 @@ export function GuestFlowShell({ flow }: { flow: GuestFlow }) {
                 </h2>
                 <p className="mt-1 text-sm text-muted-foreground">
                   Scored against live openings from company career sites. We only show roles that
-                  clear our match bar. Fewer, accurate results beat volume.
+                  clear our match bar.
                 </p>
                 <p className="sr-only" role="status">
                   {flow.matchesState === 'ready'
@@ -165,8 +165,8 @@ export function GuestFlowShell({ flow }: { flow: GuestFlow }) {
                 <SignupCta
                   title={
                     flow.tailoredMatchId
-                      ? 'You have used your guest tailoring. Nice work.'
-                      : 'You have already used your guest tailoring.'
+                      ? 'You have used your guest tailoring'
+                      : 'You have already used your guest tailoring'
                   }
                   body="Create a free account to save your work, see the full job workspace, and tailor up to 5 resumes per day."
                 />

@@ -85,7 +85,7 @@ export default function EventsTab({ embedded }: EventsTabProps) {
     qc.invalidateQueries({ queryKey: ['events'] });
     if (next === 'won' || next === 'attended') {
       toast.success(next === 'won' ? 'Marked as won' : 'Marked as attended', {
-        description: 'Want to post about it? Use "Draft post".',
+        description: 'Use "Draft post" to write about it.',
       });
     }
   };
@@ -97,7 +97,7 @@ export default function EventsTab({ embedded }: EventsTabProps) {
         // (context line + refresh) instead of a second hero header.
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-caption text-muted-foreground">
-            Legitimacy-scored so you only invest in events worth your time.
+            Each event carries a legitimacy score.
           </p>
           <Button variant="outline" onClick={refresh} disabled={refreshing}>
             {refreshing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
@@ -108,7 +108,7 @@ export default function EventsTab({ embedded }: EventsTabProps) {
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-h2 text-foreground">Hackathons & webinars, vetted</h2>
-            <p className="text-sm text-muted-foreground">Legitimacy-scored so you only invest in events worth your time.</p>
+            <p className="text-sm text-muted-foreground">Each event carries a legitimacy score.</p>
           </div>
           <Button variant="outline" onClick={refresh} disabled={refreshing}>
             {refreshing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}

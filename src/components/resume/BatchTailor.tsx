@@ -190,7 +190,7 @@ export default function BatchTailor() {
       const failedN = incoming.filter((e) => e.fetchFailed).length;
       if (failedN > 0) {
         toast.warning(
-          `${incoming.length} jobs loaded. ${failedN} JD${failedN > 1 ? 's' : ''} need a manual paste before they can be tailored.`,
+          `${incoming.length} jobs loaded. ${failedN} job description${failedN > 1 ? 's' : ''} need a manual paste before tailoring.`,
           { duration: 8000 },
         );
       } else {
@@ -239,8 +239,8 @@ export default function BatchTailor() {
       if (resp.status === 403) {
         upgrade.open({
           feature: 'batch_tailor',
-          title: 'Unlock batch tailoring',
-          description: 'Tailor your resume to many job descriptions in one run. Upgrade to enable batch tailoring.',
+          title: 'Upgrade for batch tailoring',
+          description: 'Tailor your resume to many job descriptions in one run.',
         });
         return;
       }
@@ -484,7 +484,7 @@ export default function BatchTailor() {
                     {entry.fetchFailed && !entry.text.trim() && (
                       <span className="inline-flex items-center gap-1 text-caption-sm font-medium text-warning">
                         <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                        JD not auto-fetched. Paste it below.
+                        Job description not fetched. Paste it below.
                       </span>
                     )}
                     {entry.sourceUrl && (
@@ -527,7 +527,7 @@ export default function BatchTailor() {
                     aria-label={`Job description ${i + 1}`}
                     placeholder={
                       entry.fetchFailed && !entry.text.trim()
-                        ? "Couldn't auto-fetch this posting. Open the source link above, copy the full JD, and paste it here."
+                        ? "Couldn't auto-fetch this posting. Open the source link above, copy the full job description, and paste it here."
                         : 'Paste the complete job description here...'
                     }
                     maxLength={15000}
@@ -790,7 +790,7 @@ export default function BatchTailor() {
                 {job.status === 'completed' && job.result?.tailored_resume?.ats_keyword_audit?.required_missing?.length ? (
                   <p className="mt-2 flex flex-wrap items-center gap-x-1 text-caption-sm leading-snug text-warning">
                     <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    {job.result.tailored_resume.ats_keyword_audit.required_missing.length} required JD keyword
+                    {job.result.tailored_resume.ats_keyword_audit.required_missing.length} required job description keyword
                     {job.result.tailored_resume.ats_keyword_audit.required_missing.length === 1 ? '' : 's'} not in resume:{' '}
                     <span className="font-mono text-caption-sm">
                       {job.result.tailored_resume.ats_keyword_audit.required_missing.slice(0, 6).join(', ')}
@@ -847,7 +847,7 @@ export default function BatchTailor() {
                 )}
                 {job.applicationStatus === 'applied' && (
                   <p className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-success/10 px-2 py-1 text-caption-sm font-medium text-success">
-                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Marked applied. Synced everywhere.
+                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Marked applied.
                   </p>
                 )}
               </div>

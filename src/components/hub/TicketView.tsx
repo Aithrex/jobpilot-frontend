@@ -73,7 +73,7 @@ export default function TicketView({ day, params, onBack, onCompleted }: TicketV
         toast.error("Not verified yet", { description: "See the reviewer notes below." });
         return;
       }
-      toast.success(`${t.ticket_number} shipped! +${result.xp_gained} XP`);
+      toast.success(`${t.ticket_number} shipped. +${result.xp_gained} XP`);
       onCompleted?.(result);
       onBack();
     } catch (e) {
@@ -123,17 +123,17 @@ export default function TicketView({ day, params, onBack, onCompleted }: TicketV
       {/* Two-column body: ticket on the left, mentor on the right. */}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-6">
-          <Section title="Business Context">
+          <Section title="Business context">
             <p className="rounded-lg border border-border bg-muted/40 p-4 text-sm leading-relaxed text-foreground">
               {t.business_context}
             </p>
           </Section>
 
-          <Section title="Sprint Objective" icon={<Target className="h-3.5 w-3.5" />}>
+          <Section title="Sprint objective" icon={<Target className="h-3.5 w-3.5" />}>
             <p className="text-sm leading-relaxed text-foreground">{t.sprint_objective}</p>
           </Section>
 
-          <Section title="Acceptance Criteria" icon={<CheckCircle2 className="h-3.5 w-3.5" />}>
+          <Section title="Acceptance criteria" icon={<CheckCircle2 className="h-3.5 w-3.5" />}>
             <ul className="space-y-2">
               {t.acceptance_criteria.map((c, i) => (
                 <li key={i} className="flex items-start gap-2 text-sm text-foreground">
@@ -156,7 +156,7 @@ export default function TicketView({ day, params, onBack, onCompleted }: TicketV
           </Section>
 
           {t.helpful_resources.length > 0 && (
-            <Section title="Helpful Resources">
+            <Section title="Helpful resources">
               <div className="flex flex-col gap-1.5">
                 {t.helpful_resources.map((r, i) => (
                   <a
@@ -177,7 +177,7 @@ export default function TicketView({ day, params, onBack, onCompleted }: TicketV
 
         {/* Mentor — sticky beside the ticket on desktop, stacked on mobile. */}
         <div className="lg:sticky lg:top-4 lg:h-fit">
-          <Section title="AI Mentor">
+          <Section title="AI mentor">
             <MentorChat dayKey={day.key} params={params} />
           </Section>
         </div>

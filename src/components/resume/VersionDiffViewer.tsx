@@ -80,7 +80,7 @@ export default function VersionDiffViewer({ record, onClose }: Props) {
     const resp = await apiService.getTailoringRecord(record.record_id);
     setLoading(false);
     if (resp.error || !resp.data?.record) {
-      setError("Failed to load version content");
+      setError("Couldn't load this version");
       return null;
     }
     const full = resp.data.record as TailoringRecord;

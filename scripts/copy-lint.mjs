@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Copy lint: dash punctuation and accented letters in user-visible strings.
+ * Copy lint: dash punctuation, accented letters and banned hype phrases in
+ * user-visible strings.
  *
  * House rule: a person never reads an em dash, an en dash, a spaced hyphen
  * used as punctuation (" - "), a double hyphen between words, a leading "- "
@@ -35,6 +36,14 @@
  *
  * Curly quotes are reported too, so this replaces the old ASCII sweep as the
  * gate (`pnpm copy:check`); `pnpm copy:fix` can still straighten quotes.
+ *
+ * Banned phrases: the same strings are also checked against a short list of
+ * hype words and stock phrases (BANNED_PHRASES below), matched as whole words,
+ * case-insensitive. The list holds only words with no plain use in this
+ * product. Left out on purpose, because each has one: "tailored", "robust",
+ * "unique", "landscape", bare "unlock" (locked chapters and plans), "leverage"
+ * as a noun, "elevated", "harness" as a noun, "next level" (XP), "in today's"
+ * (today's board), and "whether you're ... or ..." (work authorization).
  *
  * Run: node scripts/copy-lint.mjs [--check] [--json] [paths...]
  *   --check  exit 1 when anything is found (CI)
@@ -87,6 +96,34 @@ const ASCII_RULES = [
   { kind: 'double hyphen', re: /(?<=^|[\s\w\u0001)])-{2,}(?=$|[\s\w\u0001(])/g },
 ];
 
+// Hype words and stock phrases. Whole words or phrases, case-insensitive.
+// Keep this short and unambiguous: a word with a plain use here stays out
+// (see the header). Rewrite the sentence by hand; do not swap in a synonym.
+export const BANNED_PHRASES = [
+  /\bseamless(?:ly)?\b/gi,
+  /\beffortless(?:ly)?\b/gi,
+  /\bpowerful\b/gi,
+  /\bsupercharg(?:e|es|ed|ing)\b/gi,
+  /\bdelv(?:e|es|ed|ing)\b/gi,
+  /\bcutting[\s-]edge\b/gi,
+  /\brevolutioni[sz](?:e|es|ed|ing)\b/gi,
+  /\brevolutionary\b/gi,
+  /\bgame[\s-]chang(?:ing|er|ers)\b/gi,
+  /\bempower(?:s|ed|ing|ment)?\b/gi,
+  /\bstreamlin(?:e|es|ed|ing)\b/gi,
+  /\belevat(?:e|es|ing)\b/gi,
+  // "leverage" as a verb; the noun ("your leverage in a negotiation") is fine.
+  /\bleverag(?:es|ed|ing)\b/gi,
+  /\bleverage\s+(?:your|our|the|ai)\b/gi,
+  /\bharness(?:es|ed|ing)?\s+(?:the|your|ai)\b/gi,
+  // "unlock" as a pitch; "Finish this to unlock the chapter" is fine.
+  /\bunlock(?:s|ed|ing)?\s+(?:your|more|full|unlimited|premium|the\s+(?:full|power|potential))\b/gi,
+  /\btake\s+your\b[^.!?]{0,60}\bto\s+the\s+next\s+level\b/gi,
+  /\bin\s+today's\b[^.!?]{0,40}\b(?:landscape|market|world|economy)\b/gi,
+  /\btailored\s+to\s+your\s+unique\b/gi,
+  /\bnot\s+just\b[^.!?]{1,80}\bbut\b/gi,
+];
+
 /** Strings that are code, not copy, whatever their context. */
 function looksLikeCode(text) {
   const t = text.trim();
@@ -127,6 +164,10 @@ export function findInText(text) {
         hits.push({ kind, index: at });
       }
     }
+  }
+  for (const re of BANNED_PHRASES) {
+    re.lastIndex = 0;
+    for (const m of text.matchAll(re)) hits.push({ kind: 'banned phrase', index: m.index });
   }
   // One report per kind per literal position is enough.
   const seen = new Set();

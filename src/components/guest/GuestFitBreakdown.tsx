@@ -254,13 +254,13 @@ export function GuestFitBreakdown({ fit, className }: GuestFitBreakdownProps) {
   return (
   <section
   className={cn('space-y-4 rounded-xl border border-border bg-muted/20 p-3.5', className)}
-  aria-label="How this fit score was calculated"
+  aria-label="How this match score was calculated"
   data-testid="fit-breakdown"
   >
   <div className="flex flex-wrap items-baseline justify-between gap-2">
   <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
   <ScrollText className="h-3.5 w-3.5" aria-hidden />
-  How we scored this fit
+  How we scored this match
   </p>
   <div className="flex flex-wrap items-center gap-2 text-caption-sm text-muted-foreground">
   {fit.band && (
