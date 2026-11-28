@@ -205,7 +205,7 @@ export default function OnboardingHero({
           {
             icon: <Search className="w-4 h-4 text-primary" />,
             l: "ATS keyword matching",
-            d: "Scanned against 6+ ATS systems",
+            d: "Scored against the job description",
           },
           {
             icon: <Sparkles className="w-4 h-4 text-primary" />,
@@ -215,7 +215,7 @@ export default function OnboardingHero({
           {
             icon: <FileDown className="w-4 h-4 text-primary" />,
             l: "PDF and DOCX export",
-            d: "Download in any format",
+            d: "Download as PDF or DOCX",
           },
         ].map((f) => (
           <div

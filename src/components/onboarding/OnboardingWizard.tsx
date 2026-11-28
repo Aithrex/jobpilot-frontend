@@ -733,7 +733,7 @@ function ResumeStep({ state, defaults, onPick, onDropFile, onRetry, onCancel, on
                 <UploadCloud className="h-7 w-7" />
               </span>
               <span className="font-semibold">Drop your resume or tap to browse</span>
-              <span className="text-xs text-muted-foreground">PDF or Word · we never share it</span>
+              <span className="text-xs text-muted-foreground">PDF or Word · read by Google's AI, never sold</span>
             </button>
             <button
               type="button"
@@ -833,9 +833,9 @@ function LinkedInStep({ connected, name, checking, connecting, onConnect, onBack
         <Linkedin className="h-5 w-5" />
         <span className="text-xs font-semibold uppercase tracking-wide">Connect LinkedIn</span>
       </div>
-      <h2 className="mt-1.5 text-xl font-bold tracking-tight">Bring your network along</h2>
+      <h2 className="mt-1.5 text-xl font-bold tracking-tight">Link your LinkedIn account</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Connecting LinkedIn lets Aspirely audit your profile and share wins on your behalf. Always with your review. Optional.
+        Optional. No feature uses the link today, and Aspirely posts nothing to LinkedIn.
       </p>
 
       <div className="mt-4 min-h-[180px]">
@@ -854,9 +854,9 @@ function LinkedInStep({ connected, name, checking, connecting, onConnect, onBack
         ) : (
           <div className="rounded-2xl border border-border p-6">
             <ul className="space-y-2.5 text-sm">
-              <li className="flex items-start gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> Audit your headline &amp; about for recruiter appeal</li>
-              <li className="flex items-start gap-2"><Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> Draft and post wins. You always approve first</li>
-              <li className="flex items-start gap-2"><Linkedin className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> Keep your profile in sync with your target roles</li>
+              <li className="flex items-start gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> Aspirely reads your LinkedIn name to show the account is linked</li>
+              <li className="flex items-start gap-2"><Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> LinkedIn will ask you to allow posting. Aspirely does not post</li>
+              <li className="flex items-start gap-2"><Linkedin className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> Disconnect any time in Settings, under Integrations</li>
             </ul>
             <Button className="mt-5 w-full hover:bg-primary-hover" onClick={onConnect} disabled={connecting}>
               {connecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Linkedin className="h-4 w-4" />}

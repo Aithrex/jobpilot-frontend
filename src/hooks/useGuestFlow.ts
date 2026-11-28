@@ -358,7 +358,7 @@ function ctaFor429(
   if (payload.quota_exhausted) {
     return {
       title: 'Your free tailor is used',
-      body: 'Create a free account to save this work and tailor 5 resumes a day. Everything you made here carries over.',
+      body: 'Create a free account to save this work and tailor up to 5 resumes per day. Everything you made here carries over.',
     };
   }
   return null;

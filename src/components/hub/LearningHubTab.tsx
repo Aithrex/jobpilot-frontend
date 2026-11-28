@@ -26,7 +26,7 @@ function GeneratingState({ days }: { days: number }) {
         </span>
         <h3 className="text-lg font-bold gradient-text">Assembling your sprint board…</h3>
         <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-          Your engineering manager is writing {days} days of realistic tickets tailored to your role.
+          Aspirely's AI is writing {days} days of practice tickets for your role.
           This takes up to a minute the first time.
         </p>
       </div>

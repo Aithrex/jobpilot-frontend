@@ -245,7 +245,7 @@ export function GuestJobDetail({
               >
                 Create a free account
               </Link>{' '}
-              to save this work and tailor 5 resumes a day.
+              to save this work and tailor up to 5 resumes per day.
             </p>
           </div>
         )}

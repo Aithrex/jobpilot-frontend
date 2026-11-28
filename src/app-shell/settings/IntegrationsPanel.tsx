@@ -150,7 +150,7 @@ export default function IntegrationsPanel() {
       <section className="space-y-3">
         <SectionHeading
           title="Professional accounts"
-          description="Connect GitHub and LinkedIn to power proof-of-work and profile audits."
+          description="Link your GitHub and LinkedIn accounts. No feature uses these links today."
         />
         {loading ? (
           <div className="space-y-3">
@@ -175,7 +175,7 @@ export default function IntegrationsPanel() {
               label="GitHub"
               connected={!!status?.github?.connected}
               detail={status?.github.login ? `Connected as ${status.github.login}` : undefined}
-              description="Surface real projects as proof-of-work on your resume."
+              description="Shows your GitHub username here. Nothing else uses it today."
               onChanged={loadStatus}
             />
             <ProviderRow
@@ -184,7 +184,7 @@ export default function IntegrationsPanel() {
               label="LinkedIn"
               connected={!!status?.linkedin?.connected}
               detail={status?.linkedin.name ? `Connected as ${status.linkedin.name}` : undefined}
-              description="Audit and polish your public profile against target roles."
+              description="Shows your LinkedIn name here. Nothing else uses it today."
               onChanged={loadStatus}
             />
           </div>

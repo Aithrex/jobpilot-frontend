@@ -370,7 +370,6 @@ export default function BetaLabTab() {
           icon={<Bot className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
           title="AI Co-Applicant Agent"
           description="The agent loop: scrape, rank, tailor, reach out, fill apply form, flash-prep, thank-you."
-          eta="6+ weeks"
           onNotify={() => notify('AI Co-Applicant')}
         />
 
@@ -379,7 +378,6 @@ export default function BetaLabTab() {
           icon={<Compass className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
           title="Apply Autopilot (Chrome ext.)"
           description="Watches Workday/Greenhouse/Lever forms, auto-fills your info, EEO, visa answers, and uploads the matching tailored resume."
-          eta="4 weeks"
           onNotify={() => notify('Apply Autopilot')}
         />
 
@@ -388,7 +386,6 @@ export default function BetaLabTab() {
           icon={<BellRing className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
           title="Personal Brand Auto-Engine"
           description="Weekly LinkedIn post + blog draft + GitHub README updates from your commits."
-          eta="8 weeks"
           onNotify={() => notify('Brand Engine')}
         />
       </div>
@@ -414,13 +411,11 @@ function StubCard({
   icon,
   title,
   description,
-  eta,
   onNotify,
 }: {
   icon: React.ReactNode;
   title: string;
   description: string;
-  eta: string;
   onNotify: () => void;
 }) {
   return (
@@ -432,7 +427,7 @@ function StubCard({
             {title}
           </CardTitle>
           <Badge variant="outline" className="shrink-0 border-border text-caption-sm text-muted-foreground">
-            Coming soon · ~{eta}
+            Coming soon
           </Badge>
         </div>
         <CardDescription className="text-caption">{description}</CardDescription>

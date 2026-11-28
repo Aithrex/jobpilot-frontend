@@ -183,7 +183,7 @@ export function TopMatchesPanel() {
       <PanelEmpty
         icon={Upload}
         title="Tell us what you are looking for"
-        body="Matches come from your resume. Add one (or set your target job titles) and roles will start showing up here every morning."
+        body="Matches come from your resume. Add one (or set your target job titles) and roles will start showing up here."
         action={
           <Link
             to={RESUME_HREF}

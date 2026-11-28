@@ -102,8 +102,9 @@ const GROUPS: Group[] = [
       },
       {
         q: 'Can it help me grow while I search?',
-        a: 'Yes. Interview preparation, the skill gaps your applications reveal, and a weekly read on where your search is going sit alongside the search.',
-        evidence: 'Interview, learning and copilot surfaces are live under /app/grow.',
+        a: 'Yes. The Learning Hub turns skill gaps into guided practice, and the Tracker shows your applications week by week.',
+        evidence:
+          'Learning Hub is live at /app/grow/learning (interview and copilot redirect to it in App.tsx). The week by week count is the Tracker Insights view (components/tracker/InsightsView.tsx).',
       },
     ],
   },

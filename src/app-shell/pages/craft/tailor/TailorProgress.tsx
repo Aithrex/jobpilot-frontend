@@ -91,7 +91,7 @@ export function TailorProgress({
             <p className="text-caption-sm text-muted-foreground">
               {elapsedSeconds >= 90
                 ? 'Taking longer than expected'
-                : 'Usually takes 30 to 60 seconds'}
+                : 'Working on it'}
             </p>
           </div>
         </div>

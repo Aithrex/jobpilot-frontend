@@ -194,7 +194,7 @@ export default function BatchTailor() {
           { duration: 8000 },
         );
       } else {
-        toast.success(`${incoming.length} jobs loaded from the Daily Pipeline. Hit "Tailor all" when you're ready.`);
+        toast.success(`${incoming.length} jobs loaded. Hit "Tailor all" when you're ready.`);
       }
     } catch (e) {
       // Bad JSON or storage error - ignore, the empty default form still works.
@@ -332,7 +332,7 @@ export default function BatchTailor() {
         ? { ...j, confirming: false, applicationStatus: 'applied' }
         : j,
     ));
-    toast.success(`"${job.title}" marked as applied. Synced to Daily Pipeline.`);
+    toast.success(`"${job.title}" marked as applied. It is in your Tracker.`);
   }, []);
 
   const handleConfirmNotYet = useCallback(async (job: BatchJob, label = 'Not yet') => {
@@ -356,7 +356,7 @@ export default function BatchTailor() {
         ? { ...j, confirming: false, applicationStatus: 'dismissed' }
         : j,
     ));
-    toast.message(`"${job.title}". Kept as Interested. ${label === 'Dismiss' ? 'Prompt dismissed.' : 'Confirm later from the kanban.'}`);
+    toast.message(`"${job.title}". Not marked as applied. ${label === 'Dismiss' ? 'Prompt dismissed.' : 'Confirm later in the Tracker.'}`);
   }, []);
 
   const handleOpenInEditor = useCallback((job: BatchJob) => {
@@ -841,7 +841,7 @@ export default function BatchTailor() {
                       </div>
                     </div>
                     <p className="mt-1 text-caption-sm text-muted-foreground">
-                      "I applied" syncs the Daily Pipeline, your Applications board, and today's streak.
+                      "I applied" marks this job as applied in your Tracker.
                     </p>
                   </div>
                 )}
