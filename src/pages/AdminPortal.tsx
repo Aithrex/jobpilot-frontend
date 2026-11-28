@@ -9,6 +9,7 @@ import { FeedbackPanel } from './admin/FeedbackPanel';
 import { QuotasPanel } from './admin/QuotasPanel';
 import { TechFeedOpsPanel } from './admin/TechFeedOpsPanel';
 import { GmailAccessPanel } from './admin/GmailAccessPanel';
+import { RadarPanel } from './admin/RadarPanel';
 
 type Tab =
   | 'overview'
@@ -16,6 +17,7 @@ type Tab =
   | 'quotas'
   | 'feedback'
   | 'gmail'
+  | 'radar'
   | 'techfeed';
 
 // ─── Types ────────────────────────────────────────────────────────────────
@@ -755,7 +757,8 @@ const NAV_ITEMS: { key: Tab; label: string; icon: React.ComponentType<{ c?: stri
   { key: 'quotas',       label: 'Quotas',         icon: Icon.Bolt },
   { key: 'feedback',     label: 'Feedback',       icon: Icon.Doc },
   { key: 'gmail',        label: 'Gmail access',   icon: Icon.Users },
-  { key: 'techfeed',     label: 'Tech feed',      icon: Icon.Bolt },
+  { key: 'radar',        label: 'Radar uploads',  icon: Icon.Bolt },
+  { key: 'techfeed',    label: 'Tech feed',      icon: Icon.Bolt },
 ];
 
 function Sidebar({
@@ -1049,7 +1052,8 @@ export default function AdminPortal() {
     quotas:       { title: 'Quotas',         subtitle: 'Daily tailor limits per user. Raise for active job hunts.' },
     feedback:     { title: 'Feedback',       subtitle: 'Notes, bugs and ideas from users.' },
     gmail:        { title: 'Gmail access',   subtitle: 'People waiting to connect Gmail, and the addresses already added at Google.' },
-    techfeed:     { title: 'Tech feed ops',  subtitle: 'Coverage, queues, and health. Aggregate counts only.' },
+    radar:        { title: 'Radar uploads',  subtitle: 'Job listings sent by browser extensions, and how much of Workday they cover.' },
+    techfeed:     { title: 'Tech feed ops', subtitle: 'Coverage, queues, and health. Aggregate counts only.' },
   };
 
   return (
@@ -1116,6 +1120,8 @@ export default function AdminPortal() {
                   <FeedbackPanel />
                 ) : tab === 'gmail' ? (
                   <GmailAccessPanel />
+                ) : tab === 'radar' ? (
+                  <RadarPanel />
                 ) : (
                   <TechFeedOpsPanel />
                 )}

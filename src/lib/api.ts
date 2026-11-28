@@ -4634,6 +4634,13 @@ class ApiService {
     return this.request<Record<string, unknown>>('/admin/ops/tech-feed');
   }
 
+  /** Job listings received from browsers, per account and day, plus fleet coverage. */
+  async getAdminRadarOps(days = 7) {
+    return this.request<import('../types/radar').RadarOps>(
+      `/admin/ops/browser-radar?days=${encodeURIComponent(String(days))}`,
+    );
+  }
+
   /** Who is waiting for Gmail, who has been added, and how many places are used. */
   async getAdminGmailAccess() {
     return this.request<import('../types/gmail').GmailAccessOverview>('/admin/gmail-access');
