@@ -505,16 +505,17 @@ export function diversifyByBoard(rows: WorkdayJob[]): WorkdayJob[] {
 
 /**
  * Merge + dedupe the streamed results of all three catalogs into one ranked
- * feed. Dedupe key is company+title+location (the same posting surfaces under
- * different `job_id`s across catalogs); falls back to `job_id` when those are
- * blank. Ranked by match score, then recency.
+ * feed. Identical titles in one city can be different requisitions at
+ * different levels. Use a tracking-free application link to distinguish
+ * them and leave possible reposts for the filtered view.
  */
 export function mergeJobs(...lists: WorkdayJob[][]): WorkdayJob[] {
   const map = new Map<string, WorkdayJob>();
   for (const list of lists) {
     for (const j of list) {
       const composite = `${norm(j.company)}::${norm(jobTitleOf(j))}::${norm(j.location)}`;
-      const key = composite === '::::' ? j.job_id : composite;
+      const link = applyUrlKey(j.apply_link);
+      const key = link && composite !== '::::' ? `${composite}::${link}` : j.job_id;
       const existing = map.get(key);
       if (!existing || isBetter(j, existing)) map.set(key, j);
     }

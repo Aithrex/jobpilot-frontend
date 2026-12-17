@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { appliedGroupOf, savedGroupOf, savedTabCounts } from '@/lib/savedNextStep';
 import { companyKeyOf, selectForYouJobs } from '@/lib/forYouSelection';
-import { jobLevelLabel } from '@/lib/jobLevel';
+import { jobLevelLabel, withDescriptionLevel } from '@/lib/jobLevel';
 import type { SavedJob, WorkdayJob } from '@/types/jobs';
 
 const NOW = Date.parse('2026-11-05T12:00:00Z');
@@ -90,11 +90,19 @@ describe('company checklist and reposts', () => {
 });
 
 describe('level label', () => {
+  it('a checked description with no level stays checked without changing the provisional score', () => {
+    const job = withDescriptionLevel({ title: 'Software Engineer', score_basis: 'title_only' as const },
+      { seniority: 'unknown' });
+    expect(job.score_basis).toBe('title_only');
+    expect(jobLevelLabel(job).text).toBe('Level not stated');
+  });
+
   it('stated, estimated and unstated read differently', () => {
     expect(jobLevelLabel({ title: 'Senior Software Engineer' }).kind).toBe('stated');
     const est = jobLevelLabel({ title: 'Software Engineer', level_estimate: { level: 'mid', basis: 'mentor junior engineers' } });
     expect(est.kind).toBe('estimated');
     expect(est.text).toBe('Likely Mid');
+    expect(jobLevelLabel({ title: 'Software Engineer', score_basis: 'title_only' }).text).toBe('Level pending');
     expect(jobLevelLabel({ title: 'Software Engineer' }).text).toBe('Level not stated');
   });
 });

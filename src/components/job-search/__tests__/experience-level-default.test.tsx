@@ -195,7 +195,7 @@ describe('the experience control on the board', () => {
     expect(screen.getByText('Matched to you: Entry + Mid')).toBeInTheDocument();
     expect(screen.getByText('Junior · 3 yrs on your resume')).toBeInTheDocument();
     expect(screen.getByText('0-2 years')).toBeInTheDocument();
-    expect(screen.getByText('8+ years, leads, managers')).toBeInTheDocument();
+    expect(screen.getByText('8+ years, principal and director roles')).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: /Entry level/ })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: /Senior/ })).not.toBeChecked();
 
@@ -205,6 +205,21 @@ describe('the experience control on the board', () => {
 
     await user.click(screen.getByRole('button', { name: 'Use my level' }));
     expect(levelsShown()).toBe('entry,mid');
+  });
+
+  test('roles without a stated level are optional and Show all restores them', async () => {
+    seed(JUNIOR_3Y);
+    const user = userEvent.setup();
+    mountPicker();
+    await user.click(await screen.findByRole('button', { name: /Experience level: Entry/ }));
+    const control = screen.getByRole('checkbox', { name: /No level stated/ });
+    expect(control).toBeChecked();
+    await user.click(control);
+    expect(ctx.includeUnknown).toBe(false);
+    expect(screen.getByTestId('seniority-basis')).toHaveTextContent(/Only/);
+    await user.click(screen.getByRole('button', { name: 'Show all levels' }));
+    expect(control).toBeChecked();
+    expect(levelsShown()).toBe('ALL');
   });
 
   test('ticking a level adds it', async () => {

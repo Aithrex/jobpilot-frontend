@@ -15,7 +15,9 @@ import { HIDDEN_JOBS_CHANGED, loadHiddenJobIds, persistHiddenJobId, unhideJobId 
 import { isNewSince, selectForYouJobs } from '@/lib/forYouSelection';
 import { ANYWHERE } from '@/lib/places';
 import { isPassedOverIn, loadImpressions } from '@/lib/boardImpressions';
-import type { ExperienceView, WorkdayJob, WorkdayRecency } from '@/types/jobs';
+import { DescriptionLevelContext } from '@/hooks/useJobDescription';
+import { withDescriptionLevel } from '@/lib/jobLevel';
+import type { DescriptionLevel, ExperienceView, WorkdayJob, WorkdayRecency } from '@/types/jobs';
 
 const AUTO_SYNC_MS = 30 * 60 * 1000;
 /** The server rebuilds each active board every 30 minutes; look for the new
@@ -41,6 +43,7 @@ export function describeResumeSync(sync: Pick<ResumeTitleSync, 'added' | 'remove
 const SENIORITY_KEY = 'combined_jobs_seniority_v1';
 interface SeniorityOverride {
   levels: SeniorityLevel[];
+  includeUnknown: boolean;
   /** `levels.join('|')` of the default this replaced. When the default moves
    *  (a new resume, a changed onboarding level) the override is stale. */
   basis: string;
@@ -55,6 +58,7 @@ function readSeniorityOverride(): SeniorityOverride | null {
     return {
       levels: SENIORITY_LEVELS.filter((l) => parsed.levels!.includes(l)),
       basis: parsed.basis,
+      includeUnknown: parsed.includeUnknown !== false,
     };
   } catch {
     return null;
@@ -176,7 +180,8 @@ interface CombinedJobsContextValue extends CombinedJobsController, ReturnType<ty
   /** Levels the board shows. `[]` = every level. Opens on the candidate's
    *  own (`experienceView`); a deliberate change is remembered. */
   seniorityLevels: SeniorityLevel[];
-  setSeniorityLevels: (v: SeniorityLevel[]) => void;
+  includeUnknown: boolean;
+  setSeniorityLevels: (v: SeniorityLevel[], includeUnknown?: boolean) => void;
   /** Back to the candidate's own levels. */
   resetSeniorityLevels: () => void;
   /** Where the default came from, for the "Showing ... because ..." line. */
@@ -258,6 +263,7 @@ export function CombinedJobsProvider({ children }: { children: React.ReactNode }
   // 2026-10-02, and every current user is early-career: a zero-year user's
   // first screen held an architect role and two executive ones.
   const { experienceView, resumeSync, undoResumeSync, syncRevision } = useJobTitles(started);
+  const [includeUnknown, setIncludeUnknown] = useState(() => readSeniorityOverride()?.includeUnknown ?? true);
   const [seniorityLevels, setSeniorityState] = useState<SeniorityLevel[]>(
     () => readSeniorityOverride()?.levels ?? [],
   );
@@ -266,22 +272,26 @@ export function CombinedJobsProvider({ children }: { children: React.ReactNode }
     const saved = readSeniorityOverride();
     if (saved && saved.basis === basisOf(experienceView)) {
       setSeniorityState(saved.levels);
+      setIncludeUnknown(saved.includeUnknown);
       return;
     }
     if (saved) writeSeniorityOverride(null); // the default moved under it
     setSeniorityState(experienceView.levels);
+    setIncludeUnknown(true);
   }, [experienceView]);
   const setSeniorityLevels = useCallback(
-    (levels: SeniorityLevel[]) => {
+    (levels: SeniorityLevel[], unknown = includeUnknown) => {
       const ordered = SENIORITY_LEVELS.filter((l) => levels.includes(l));
       setSeniorityState(ordered);
-      writeSeniorityOverride({ levels: ordered, basis: basisOf(experienceView) });
+      setIncludeUnknown(unknown);
+      writeSeniorityOverride({ levels: ordered, includeUnknown: unknown, basis: basisOf(experienceView) });
     },
-    [experienceView],
+    [experienceView, includeUnknown],
   );
   const resetSeniorityLevels = useCallback(() => {
     writeSeniorityOverride(null);
     setSeniorityState(experienceView?.levels ?? []);
+    setIncludeUnknown(true);
   }, [experienceView]);
   const [minScore, setMinScore] = useState(0);
   const [sponsorFilter, setSponsorFilter] = useState<SponsorFilter>('friendly');
@@ -352,11 +362,18 @@ export function CombinedJobsProvider({ children }: { children: React.ReactNode }
   const getJobStatus = useCallback((jobId: string, applyLink?: string) =>
     statusIndex.ids.get(jobId) || statusIndex.urls.get(applyUrlKey(applyLink)) || null,
   [statusIndex]);
-  const selection = useMemo(() => selectForYouJobs(feed.jobs, {
-    recency, search, seniorityLevels, minScore, sponsorFilter, showApplied, sortBy,
+  const [descriptions, setDescriptions] = useState(new Map<string, DescriptionLevel>());
+  const rememberLevel = useCallback((id: string, url: string, level: DescriptionLevel) => {
+    setDescriptions((current) => new Map(current).set(JSON.stringify([id, url]), level));
+  }, []);
+  const jobs = useMemo(() => descriptions.size ? feed.jobs.map((job) =>
+    withDescriptionLevel(job, descriptions.get(JSON.stringify([job.job_id, job.apply_link || '']))),
+  ) : feed.jobs, [descriptions, feed.jobs]);
+  const selection = useMemo(() => selectForYouJobs(jobs, {
+    recency, search, seniorityLevels, includeUnknown, minScore, sponsorFilter, showApplied, sortBy,
     hiddenJobIds, getJobStatus, showWeaker, seenThrough, newOnly, isPassedOver,
     companies, collapseReposts, place,
-  }), [feed.jobs, recency, search, seniorityLevels, minScore, sponsorFilter,
+  }), [jobs, recency, search, seniorityLevels, includeUnknown, minScore, sponsorFilter,
     showApplied, sortBy, hiddenJobIds, getJobStatus, showWeaker, seenThrough, newOnly,
     isPassedOver, companies, collapseReposts, place]);
 
@@ -466,6 +483,7 @@ export function CombinedJobsProvider({ children }: { children: React.ReactNode }
 
   const value: CombinedJobsContextValue = {
     ...feed,
+    jobs,
     ...selection,
     hiddenJobIds,
     hideJob,
@@ -506,6 +524,7 @@ export function CombinedJobsProvider({ children }: { children: React.ReactNode }
     recency,
     setRecency,
     seniorityLevels,
+    includeUnknown,
     setSeniorityLevels,
     resetSeniorityLevels,
     experienceView,
@@ -527,7 +546,11 @@ export function CombinedJobsProvider({ children }: { children: React.ReactNode }
     setNewOnly,
   };
 
-  return <CombinedJobsContext.Provider value={value}>{children}</CombinedJobsContext.Provider>;
+  return (
+    <CombinedJobsContext.Provider value={value}>
+      <DescriptionLevelContext.Provider value={rememberLevel}>{children}</DescriptionLevelContext.Provider>
+    </CombinedJobsContext.Provider>
+  );
 }
 
 export function useCombinedJobsCtx(): CombinedJobsContextValue {

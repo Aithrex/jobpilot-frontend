@@ -52,6 +52,13 @@ describe('jobTitleOf / toJob', () => {
     expect(merged[0].match_score).toBe(70);
   });
 
+  test('separate requisitions survive merging before the level filter', () => {
+    const entry = row({ job_id: 'a', title: 'Engineer', seniority: 'entry', apply_link: 'https://example.com/jobs/1' });
+    const senior = { ...entry, job_id: 'b', seniority: 'senior' as const, apply_link: 'https://example.com/jobs/2' };
+    const tracked = { ...entry, job_id: 'c', apply_link: entry.apply_link + '?utm_medium=jobs' };
+    expect(mergeJobs([entry, senior], [tracked])).toHaveLength(2);
+  });
+
   test('mergeJobs prefers higher score over a longer description from another ATS', () => {
     const workday = row({
       job_id: 'wd',

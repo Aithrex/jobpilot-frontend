@@ -90,6 +90,7 @@ export function JobSearchBar() {
     city,
     remoteOnly,
     seniorityLevels,
+    includeUnknown = true,
     resetSeniorityLevels,
     experienceView,
     sponsorFilter,
@@ -111,7 +112,7 @@ export function JobSearchBar() {
   const scanKey = '';
   const mine = experienceView?.levels ?? [];
   const isMine = mine.length > 0 && sameLevels(seniorityLevels, mine);
-  const levelChanged = mine.length > 0 ? !isMine : seniorityLevels.length > 0;
+  const levelChanged = !includeUnknown || (mine.length > 0 ? !isMine : seniorityLevels.length > 0);
   const visaChanged = sponsorFilter !== 'friendly';
   const matchChanged = minScore > 0;
   const companyChanged = companies.size > 0;
@@ -147,7 +148,7 @@ export function JobSearchBar() {
   };
 
   const recencyLabel = RECENCY_OPTIONS.find((o) => o.key === recency)?.label ?? 'Today';
-  const level = levelSummary(seniorityLevels);
+  const level = levelSummary(seniorityLevels, includeUnknown);
 
   return (
     <>

@@ -266,7 +266,8 @@ export function JobCard({
 }: JobCardProps) {
   const reduceMotion = useReducedMotion();
   const [expanded, setExpanded] = useState(false);
-  const { text: jdText, loading: jdLoading, error: jdError } = useJobDescription(job, expanded);
+  const description = useJobDescription(job, expanded);
+  const { text: jdText, loading: jdLoading, error: jdError } = description;
   const [analysisOpen, setAnalysisOpen] = useState(false);
   const [analysisAction, setAnalysisAction] = useState<'summarize' | 'missing_skills' | 'cover_letter'>('summarize');
   const [tailoring, setTailoring] = useState(false);
@@ -394,7 +395,7 @@ export function JobCard({
   const company = toTitleCase(job.company);
   const location = toTitleCase(job.location);
   const sourceLabel = job.source ? toTitleCase(job.source) : '';
-  const level = jobLevelLabel(job);
+  const level = jobLevelLabel(job, description);
   const posted = postedAgeLabel(job) || job.date_posted || '';
   const rawDays = (job as Job & { days_ago?: number | null }).days_ago;
   const daysOld = typeof rawDays === 'number' ? rawDays : null;

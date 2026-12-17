@@ -97,3 +97,35 @@ describe('Today and Yesterday are single days - no card in both', () => {
     expect(recencyCounts).toEqual({ today: 3, yesterday: 4, '3d': 9, '7d': 10, '30d': 10 });
   });
 });
+
+test('a filtered original cannot hide an eligible repost', () => {
+  for (const original of [{ seniority: 'senior' as const }, { days_ago: 6 }]) {
+    const result = selectForYouJobs([row('old', original), row('today', { possible_duplicate_of: 'old' })],
+      filters({ collapseReposts: true }));
+    expect(result.visibleJobs.map(j => j.job_id)).toEqual(['today']);
+    expect(result.repostsFolded).toBe(0);
+    expect(result.levelCounts.entry).toBe(1);
+  }
+});
+
+test('confirmed levels only applies consistently to all facets, including estimates', () => {
+  const result = selectForYouJobs([row('entry'), row('senior', { seniority: 'senior' }),
+    row('guess', { seniority: 'unknown', level_estimate: { level: 'entry', basis: 'training' } }),
+    row('none', { seniority: 'unknown' })], filters({ includeUnknown: false }));
+  expect(result.visibleJobs.map(j => j.job_id)).toEqual(['entry']);
+  expect(result.recencyCounts.today).toBe(1);
+  expect(result.companyFacets[0].count).toBe(1);
+  expect(result.levelCounts.unknown).toBe(2);
+  expect(result.levelCounts.senior).toBe(1);
+});
+
+test('new-only count includes a new copy when the original was already seen', () => {
+  const jobs = [row('old'), row('fresh', { possible_duplicate_of: 'old', first_seen_at: '2026-12-12T10:00:00Z' })];
+  const params = filters({ collapseReposts: true, seenThrough: '2026-12-11T10:00:00Z' });
+  const all = selectForYouJobs(jobs, params);
+  expect(all.newCount).toBe(1);
+  expect(all.repostCounts.get('old')).toBe(1);
+  const fresh = selectForYouJobs(jobs, { ...params, newOnly: true });
+  expect(fresh.visibleJobs.map(j => j.job_id)).toEqual(['fresh']);
+  expect(fresh.repostsFolded).toBe(0);
+});

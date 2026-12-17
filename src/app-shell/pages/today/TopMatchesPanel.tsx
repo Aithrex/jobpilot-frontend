@@ -157,7 +157,8 @@ export function TopMatchesPanel() {
 
   const rows = useMemo(() => visibleJobs.slice(0, TOP_N).map((job) => toJob(job, 'portal')), [visibleJobs]);
   const activeLevels = seniorityLevels;
-  const showExperienceChip = activeLevels.length > 0;
+  const statedOnly = feed.includeUnknown === false;
+  const showExperienceChip = activeLevels.length > 0 || statedOnly;
 
   const sourceStates = [feed.states.workday, feed.states.careers, feed.states.mncs];
   const failedCount = sourceStates.filter((s) => s.error).length;
@@ -273,10 +274,10 @@ export function TopMatchesPanel() {
         <p className="mb-3 flex flex-wrap items-center gap-2 text-caption text-muted-foreground">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/5 px-2.5 py-1 text-caption-sm font-medium text-primary">
             <BriefcaseBusiness className="h-3.5 w-3.5" aria-hidden />
-            {levelSummary(activeLevels)}
+            {activeLevels.length ? levelSummary(activeLevels) : 'Stated levels only'}
           </span>
           <span className="min-w-0">
-            Using your selected experience levels.{' '}
+            {statedOnly ? 'Roles without a stated level are hidden.' : 'Using your selected experience levels.'}{' '}
             <Link
               to={JOBS_HREF}
               className="interactive rounded-sm font-medium text-primary underline-offset-2 hover:underline"

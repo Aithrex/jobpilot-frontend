@@ -150,18 +150,22 @@ export function clearBatchHandoffFromUrl(): void {
 /* ── Short-lived JD text cache (keyed by posting URL) ─────────────────────── */
 
 /** Cache fetched JD text so a retry/handoff can recover it without re-scraping. */
-export function cacheJdText(url: string, text: string): void {
+export function cacheJdText(url: string, text: string, level?: import('@/types/jobs').DescriptionLevel): void {
   if (!url || !text) return;
-  writeJson(sessionStorage, `${JD_CACHE_PREFIX}${url}`, { text, at: Date.now() });
+  writeJson(sessionStorage, `${JD_CACHE_PREFIX}${url}`, { text, level, at: Date.now() });
 }
 
 /** Read cached JD text for a URL, or null if absent/expired. */
 export function readCachedJdText(url: string): string | null {
-  const obj = readJson<{ text: string; at: number }>(
+  return readCachedDescription(url)?.text ?? null;
+}
+
+export function readCachedDescription(url: string) {
+  const obj = readJson<{ text: string; at: number; level?: import('@/types/jobs').DescriptionLevel }>(
     sessionStorage,
     `${JD_CACHE_PREFIX}${url}`,
   );
   if (!obj?.text) return null;
   if (Date.now() - obj.at >= JD_CACHE_TTL_MS) return null;
-  return obj.text;
+  return obj;
 }
