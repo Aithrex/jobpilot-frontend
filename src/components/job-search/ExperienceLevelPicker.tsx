@@ -129,7 +129,7 @@ export function ExperienceLevelList({ className }: { className?: string }) {
       <fieldset>
         <legend className="sr-only">Experience levels to show</legend>
         <ExperienceCountBreakdown className="mb-1 font-medium text-foreground" />
-        <p className="mb-2 text-caption-sm text-muted-foreground">Your preferences and résumé set the default. Job titles and experience requirements determine each role’s level. Counts reflect your dates and other filters.</p>
+        <p className="mb-2 text-caption-sm text-muted-foreground">Your preferences and resume set the default. We use job titles and experience requirements to determine the level of each role. Counts reflect your dates and other filters.</p>
         <ul className="space-y-1">
           {SENIORITY_LEVELS.map((level) => {
             const checked = seniorityLevels.includes(level);

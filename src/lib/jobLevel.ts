@@ -74,6 +74,6 @@ export function jobLevelLabel(original: LevelJob, detail?: DescriptionLevel): Jo
   return {
     kind: 'unstated',
     text: 'Level not stated',
-    title: 'We couldn’t identify a level or experience requirement. Check the description for details.',
+    title: 'We could not identify a level or experience requirement. Check the description for details.',
   };
 }
