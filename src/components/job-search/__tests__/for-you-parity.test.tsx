@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { useJobDescription } from '@/hooks/useJobDescription';
+import { jobLevelLabel } from '@/lib/jobLevel';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
@@ -26,6 +29,7 @@ vi.mock('@/hooks/useCombinedJobs', () => ({
 }));
 vi.mock('@/hooks/useAutoSync', () => ({ useAutoSync: () => ({ lastSyncedAt: 1, sync: vi.fn() }) }));
 vi.mock('@/lib/api', () => ({ apiService: {
+  fetchJobDescription: vi.fn(async () => ({ data: { ok: true, jd_text: 'Requires 6 years of experience.', seniority: 'senior' } })),
   getSavedJobs: vi.fn(async () => ({ data: { jobs: state.saved } })),
   getJobFilters: vi.fn(async () => ({ data: { filters: {} } })),
   touchJobPipeline: vi.fn(async (job, status) => {
@@ -131,4 +135,23 @@ test('experience totals visibly include unspecified levels without dropping or r
   expect(feed.visibleJobs).toHaveLength(4);
   expect(screen.getAllByLabelText('Experience count breakdown').every((item) =>
     item.textContent === '4 roles across all levels, including 1 with no level stated')).toBe(true);
+});
+
+test('the detail label updates immediately and Home and Jobs refilter on close', async () => {
+  const job = row('detail', { seniority: 'unknown', score_basis: 'title_only' });
+  state.jobs = [job, row('other')];
+  function Detail() {
+    const [open, setOpen] = useState(true);
+    const detail = useJobDescription(toJob(job, 'test'), open);
+    return <button onClick={() => setOpen(false)}>{jobLevelLabel(job, detail).text}</button>;
+  }
+  render(<QueryClientProvider client={new QueryClient()}>
+    <MemoryRouter><CombinedJobsProvider><Detail /><Board /><TopMatchesPanel /></CombinedJobsProvider></MemoryRouter>
+  </QueryClientProvider>);
+  const close = await screen.findByRole('button', { name: 'Senior' });
+  expectPopulation(2);
+  await userEvent.click(close);
+  await waitFor(() => expectPopulation(1));
+  expect(feed.levelCounts.senior).toBe(1);
+  expect(feed.levelCounts.unknown).toBe(0);
 });

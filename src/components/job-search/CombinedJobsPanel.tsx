@@ -143,6 +143,7 @@ export function CombinedJobsPanel({
     recency,
     setRecency,
     seniorityLevels,
+    includeUnknown,
     minScore,
     sponsorFilter,
     showApplied,
@@ -161,6 +162,7 @@ export function CombinedJobsPanel({
     collapseReposts,
     setCollapseReposts,
     repostsFolded,
+    repostCounts,
     pendingNewCount,
     applyPending,
     arrivedIds,
@@ -188,7 +190,7 @@ export function CombinedJobsPanel({
   );
   // A string, so the effects below re-run when the CHOICE changes, not when
   // an equal array is rebuilt.
-  const seniorityKey = seniorityLevels.join('|');
+  const seniorityKey = JSON.stringify([seniorityLevels, includeUnknown]);
 
   // Kick off the very first scan when the tab opens (idempotent; the provider
   // keeps it running afterwards even if you leave the page).
@@ -231,15 +233,6 @@ export function CombinedJobsPanel({
     () => listJobs.length > 0 && listJobs.every((j) => isNewJob(j)),
     [listJobs, isNewJob],
   );
-  // How many reposts fold under each card, so the card can say so.
-  const repostCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    if (!collapseReposts) return counts;
-    for (const j of jobs) {
-      if (j.possible_duplicate_of) counts.set(j.possible_duplicate_of, (counts.get(j.possible_duplicate_of) ?? 0) + 1);
-    }
-    return counts;
-  }, [jobs, collapseReposts]);
 
   // Once per visit, count the cards on the first page the user is shown.
   // A card seen on several visits with no action moves down its band next

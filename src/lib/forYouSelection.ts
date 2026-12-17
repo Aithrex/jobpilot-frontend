@@ -17,6 +17,8 @@ export interface ForYouFilters {
   recency: WorkdayRecency;
   search: string;
   seniorityLevels: SeniorityLevel[];
+  /** Estimates count as unknown. Include them by default. */
+  includeUnknown?: boolean;
   minScore: number;
   sponsorFilter: 'all' | 'friendly' | 'proven';
   showApplied: boolean;
@@ -101,7 +103,7 @@ export function foldedWeakerMatches(rows: readonly WorkdayJob[]): Set<WorkdayJob
 export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
   const { recency, search, seniorityLevels, minScore, sponsorFilter, showApplied, sortBy,
     hiddenJobIds, getJobStatus, showWeaker = false, seenThrough = null, isPassedOver,
-    companies, collapseReposts = false, place } = filters;
+    companies, collapseReposts = false, place, includeUnknown = true } = filters;
   const newOnly = !!filters.newOnly && !!seenThrough;
   const recencyWindow = RECENCY_OPTIONS.find((option) => option.key === recency) ?? RECENCY_OPTIONS[0];
   // Postel: a pasted 'data   analyst' or a stray double space still matches.
@@ -123,29 +125,39 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
     !isHiddenJob(hiddenJobIds, job) &&
     (showApplied || !isApplied(job)),
   );
-  // A repost folds only under a card the board still shows: if the earlier
-  // copy was hidden or applied to, this one is the only copy left.
-  const present = new Set(beforeCompany.map((job) => job.job_id));
-  const folds = (job: WorkdayJob) =>
-    isFoldedRepost(job) && present.has(job.possible_duplicate_of as string);
-  const unfoldedReposts = collapseReposts ? beforeCompany.filter((job) => !folds(job)) : beforeCompany;
-  const repostsFolded = beforeCompany.length - unfoldedReposts.length;
+  const atLevel = (job: WorkdayJob, levels = seniorityLevels) =>
+    (includeUnknown || seniorityViewOf(job) !== 'unknown') && matchesSeniorityLevels(job, levels);
   const companyFilterOn = !!companies && companies.size > 0;
   const eligible = companyFilterOn
-    ? unfoldedReposts.filter((job) => companies!.has(companyKeyOf(job)))
-    : unfoldedReposts;
+    ? beforeCompany.filter((job) => companies!.has(companyKeyOf(job)))
+    : beforeCompany;
+
+  const foldReposts = (rows: WorkdayJob[]) => {
+    const repostCounts = new Map<string, number>();
+    if (!collapseReposts || !rows.some(isFoldedRepost)) return { shown: rows, repostCounts };
+    const present = new Set(rows.map((job) => job.job_id));
+    const shown = rows.filter(({ possible_duplicate_of: parent }) => {
+      if (!parent || !present.has(parent)) return true;
+      repostCounts.set(parent, (repostCounts.get(parent) ?? 0) + 1);
+      return false;
+    });
+    return { shown, repostCounts };
+  };
 
   /** What the board shows of `rows`, which already pass every other filter. */
   const show = (rows: WorkdayJob[]) => {
     const folded = foldedWeakerMatches(rows);
     const unfolded = showWeaker || !folded.size ? rows : rows.filter((job) => !folded.has(job));
-    const newCount = seenThrough ? unfolded.filter(isNew).length : 0;
-    return { shown: newOnly ? unfolded.filter(isNew) : unfolded, weakerCount: folded.size, newCount };
+    // Fold only under a visible original. Its level, date or score may
+    // have excluded it even though this copy is eligible.
+    const visible = newOnly ? unfolded.filter(isNew) : unfolded;
+    const { shown, repostCounts } = foldReposts(visible);
+    return { shown, repostCounts, unfolded, weakerCount: folded.size, repostsFolded: visible.length - shown.length };
   };
 
   const recencyCounts = Object.fromEntries(RECENCY_OPTIONS.map(({ key }) => [key, 0])) as
     Record<WorkdayRecency, number>;
-  const leveled = eligible.filter((job) => matchesSeniorityLevels(job, seniorityLevels));
+  const leveled = eligible.filter((job) => atLevel(job));
   let current = show([]);
   for (const option of RECENCY_OPTIONS) {
     const result = show(leveled.filter((job) => inRecencyWindow(job, option.maxDays, option.minDays)));
@@ -164,15 +176,20 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
   for (const level of SENIORITY_LEVELS) {
     if (!seniorityLevels.length || seniorityLevels.includes(level)) continue;
     const widened = [...seniorityLevels, level];
-    const { shown } = show(inWindow.filter((job) => matchesSeniorityLevels(job, widened)));
+    const { shown } = show(inWindow.filter((job) => atLevel(job, widened)));
     levelCounts[level] = shown.filter((job) => seniorityViewOf(job) === level).length;
+  }
+
+  if (!includeUnknown) {
+    const { shown } = show(inWindow.filter((job) => matchesSeniorityLevels(job, seniorityLevels)));
+    levelCounts.unknown = shown.filter((job) => seniorityViewOf(job) === 'unknown').length;
   }
 
   // The company checklist: every company in this window at these levels,
   // counted as the board would show it, whatever companies are ticked.
   const facetRows = companyFilterOn
-    ? show(unfoldedReposts.filter((job) =>
-      matchesSeniorityLevels(job, seniorityLevels)
+    ? show(beforeCompany.filter((job) =>
+      atLevel(job)
       && inRecencyWindow(job, recencyWindow.maxDays, recencyWindow.minDays))).shown
     : current.shown;
   const byCompany = new Map<string, CompanyFacet>();
@@ -203,13 +220,14 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
     /** Every company in the window with its type and card count. */
     companyFacets,
     /** Likely reposts folded under their first card (0 when not folding). */
-    repostsFolded,
+    repostsFolded: current.repostsFolded,
+    repostCounts: current.repostCounts,
     recencyCounts,
     levelCounts,
     /** Weaker matches in this window: folded away now, or shown because the
      *  user asked. Drives "N weaker matches hidden. Show them". */
     weakerMatchCount: current.weakerCount,
     /** Cards new since the previous visit in this window (0 when unknown). */
-    newCount: current.newCount,
+    newCount: seenThrough ? foldReposts(current.unfolded.filter(isNew)).shown.length : 0,
   };
 }

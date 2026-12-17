@@ -1,5 +1,5 @@
 import { seniorityViewOf } from '@/lib/careerJobs';
-import type { LevelEstimate, WorkdayJob } from '@/types/jobs';
+import type { DescriptionLevel, LevelEstimate, WorkdayJob } from '@/types/jobs';
 
 /**
  * What a card says about the role's level.
@@ -39,7 +39,21 @@ const SHORT: Record<LevelEstimate['level'], string> = {
   staff: 'Staff+',
 };
 
-export function jobLevelLabel(job: Pick<WorkdayJob, 'seniority' | 'title' | 'level_estimate'>): JobLevelLabel {
+type LevelJob = Pick<WorkdayJob, 'seniority' | 'title' | 'level_estimate' | 'score_basis' | 'level_checked'>;
+
+export function withDescriptionLevel<T extends LevelJob>(job: T, detail?: DescriptionLevel): T {
+  if (!detail?.seniority || (job.seniority && job.seniority !== 'unknown' && job.score_basis !== 'title_only')) return job;
+  if (detail.seniority === 'unknown' && job.seniority && job.seniority !== 'unknown') return job;
+  return {
+    ...job,
+    level_checked: true,
+    seniority: detail.seniority,
+    level_estimate: detail.seniority === 'unknown' ? detail.level_estimate ?? job.level_estimate : null,
+  };
+}
+
+export function jobLevelLabel(original: LevelJob, detail?: DescriptionLevel): JobLevelLabel {
+  const job = withDescriptionLevel(original, detail);
   const view = seniorityViewOf(job as WorkdayJob);
   if (view !== 'unknown') {
     return { kind: 'stated', text: NAME[view], title: `${NAME[view]}, from the posting` };
@@ -50,13 +64,16 @@ export function jobLevelLabel(job: Pick<WorkdayJob, 'seniority' | 'title' | 'lev
       kind: 'estimated',
       text: `Likely ${SHORT[est.level]}`,
       title: est.basis
-        ? `Estimated. The posting states no level or years; it says: "${est.basis}"`
-        : 'Estimated. The posting states no level or years.',
+        ? `Estimated from the description. "${est.basis}"`
+        : 'Estimated from the responsibilities in the description.',
     };
+  }
+  if (job.score_basis === 'title_only' && !job.level_checked) {
+    return { kind: 'unstated', text: 'Level pending', title: 'Only the title has been checked. Open the description to check for experience requirements.' };
   }
   return {
     kind: 'unstated',
     text: 'Level not stated',
-    title: 'The posting states no level and no years of experience.',
+    title: 'We could not identify a level or experience requirement. Check the description for details.',
   };
 }

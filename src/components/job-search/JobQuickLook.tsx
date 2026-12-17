@@ -51,7 +51,8 @@ export function JobQuickLook({
   job, onClose, index, total, onPrev, onNext, saved, onSave, onUnsave, onApply, onHide,
 }: JobQuickLookProps) {
   const reduce = useReducedMotion();
-  const { text, loading, error } = useJobDescription(job, !!job);
+  const description = useJobDescription(job, !!job);
+  const { text, loading, error } = description;
   const bodyRef = useRef<HTMLDivElement>(null);
 
   // A new job starts at the top of its description.
@@ -60,7 +61,7 @@ export function JobQuickLook({
   }, [job?.job_id]);
 
   const open = !!job;
-  const level = job ? jobLevelLabel(job) : null;
+  const level = job ? jobLevelLabel(job, description) : null;
   const band = job ? fitBandOf(job) : null;
   const typeLabel = job?.company_type ? companyTypeLabel(job.company_type.type) : '';
 

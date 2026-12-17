@@ -1791,13 +1791,15 @@ class ApiService {
     }>('/jobs/pipeline/match-scores', { method: 'POST', body: JSON.stringify({ items }) }, 30000);
   }
 
-  async fetchJobDescription(url: string) {
+  async fetchJobDescription(url: string, title?: string, company?: string) {
     // 45s - the backend tries direct strategies (~12s budget each) then falls
     // back to Apify's browser-rendered scrape (~30s). 20s was leaving Apify
     // results on the floor for LinkedIn / Workday SPA postings.
-    return this.request<{ ok: boolean; jd_text?: string; source_kind?: string; error?: string }>(
+    return this.request<import('../types/jobs').DescriptionLevel & {
+      ok: boolean; jd_text?: string; source_kind?: string; error?: string;
+    }>(
       '/jobs/fetch-jd',
-      { method: 'POST', body: JSON.stringify({ url }) },
+      { method: 'POST', body: JSON.stringify({ url, title, company }) },
       45000,
     );
   }

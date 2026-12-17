@@ -298,6 +298,8 @@ export interface Job extends EmployerPolicyRowFields {
   score_version?: string;
   /** See `WorkdayJob.score_basis`; spread onto `Job` by `toJob`. */
   score_basis?: ScoreBasis;
+  /** A fetched description was checked for level, independently of fit scoring. */
+  level_checked?: boolean;
   /** See `WorkdayJob.first_seen_at`; spread onto `Job` by `toJob`. */
   first_seen_at?: string;
   /** Ordering-only score: fit plus preference bonuses (H1B / remote / new-grad)
@@ -306,7 +308,7 @@ export interface Job extends EmployerPolicyRowFields {
   // ── Career-portal row metadata ─────────────────────────────────────────
   // `lib/careerJobs.ts::toJob` spreads the whole portal row, so these survive
   // at runtime; declaring them keeps the score-explanation UI type-safe.
-  /** Title-derived seniority band. */
+  /** Level from title and stated experience requirements. */
   seniority?: CareerPortalSeniority;
   company_type?: CompanyTypeBlock;
   level_estimate?: LevelEstimate | null;
@@ -568,6 +570,8 @@ export interface WorkdayJob extends EmployerPolicyRowFields {
    * will move. Absent on an older backend and on fully-read postings.
    */
   score_basis?: ScoreBasis;
+  /** A fetched description was checked for level, independently of fit scoring. */
+  level_checked?: boolean;
   /** ISO UTC instant the crawler first saw this posting live. Compared with
    *  the snapshot's `seen_through` for "New since your last visit". */
   first_seen_at?: string;
@@ -586,7 +590,7 @@ export interface WorkdayJob extends EmployerPolicyRowFields {
   /** Frank "can the base resume be honestly tailored into this JD?" verdict. */
   tailor_feasibility?: CareerPortalFeasibility;
   feasibility_reason?: string;
-  /** Title-derived seniority band. */
+  /** Level from title and stated experience requirements. */
   seniority?: CareerPortalSeniority;
   h1b_sponsor?: boolean;
   sponsorship?: CareerPortalSponsorship;
@@ -609,6 +613,8 @@ export interface CompanyTypeBlock {
   basis?: string;
   version?: string;
 }
+
+export type DescriptionLevel = Pick<Job, 'seniority' | 'level_estimate'>;
 
 export interface LevelEstimate {
   level: 'intern' | 'entry' | 'mid' | 'senior' | 'staff';

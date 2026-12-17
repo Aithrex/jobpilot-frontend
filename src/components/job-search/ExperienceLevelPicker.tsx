@@ -24,7 +24,7 @@ const LEVEL_META: Record<SeniorityLevel, { label: string; hint: string }> = {
   entry: { label: 'Entry level', hint: '0-2 years' },
   mid: { label: 'Mid level', hint: '3-4 years' },
   senior: { label: 'Senior', hint: '5-7 years' },
-  staff: { label: 'Staff and above', hint: '8+ years, leads, managers' },
+  staff: { label: 'Staff and above', hint: '8+ years, principal and director roles' },
 };
 
 const SHORT: Record<SeniorityLevel, string> = {
@@ -36,9 +36,9 @@ const SHORT: Record<SeniorityLevel, string> = {
 };
 
 /** "Entry + Mid", or "All levels" when nothing is narrowed. */
-export function levelSummary(levels: readonly SeniorityLevel[]): string {
-  if (!levels.length) return 'All levels';
-  return levels.map((l) => SHORT[l]).join(' + ');
+export function levelSummary(levels: readonly SeniorityLevel[], includeUnknown = true): string {
+  if (!levels.length) return includeUnknown ? 'All levels' : 'Stated levels only';
+  return levels.map((l) => SHORT[l]).join(' + ') + (includeUnknown ? '' : ' only');
 }
 const summary = levelSummary;
 
@@ -66,13 +66,13 @@ export function ExperienceCountBreakdown({
   /** Set the total in ink, as the board's headline count. */
   emphasis?: boolean;
 }) {
-  const { seniorityLevels, levelCounts: counts, visibleJobs } = useCombinedJobsCtx();
+  const { seniorityLevels, includeUnknown = true, levelCounts: counts, visibleJobs } = useCombinedJobsCtx();
   const total = `${visibleJobs.length} role${visibleJobs.length === 1 ? '' : 's'}`;
   const parts = seniorityLevels.map((level) => `${counts[level]} ${SHORT[level]}`);
-  parts.push(`${counts.unknown} with no level stated`);
+  if (includeUnknown) parts.push(`${counts.unknown} with no level stated`);
   const rest = seniorityLevels.length
     ? `: ${parts.join(', ')}`
-    : ` across all levels, including ${counts.unknown} with no level stated`;
+    : !includeUnknown ? ` with a stated level` : ` across all levels, including ${counts.unknown} with no level stated`;
 
   return (
     <p aria-label="Experience count breakdown" className={cn('text-xs leading-relaxed text-muted-foreground', className)}>
@@ -84,10 +84,10 @@ export function ExperienceCountBreakdown({
 
 /** The checklist itself. Rendered in the board popover and in the drawer. */
 export function ExperienceLevelList({ className }: { className?: string }) {
-  const { seniorityLevels, setSeniorityLevels, resetSeniorityLevels, experienceView, levelCounts: counts } =
+  const { seniorityLevels, includeUnknown = true, setSeniorityLevels, resetSeniorityLevels, experienceView, levelCounts: counts } =
     useCombinedJobsCtx();
   const mine = experienceView?.levels ?? [];
-  const isMine = mine.length > 0 && sameLevels(seniorityLevels, mine);
+  const isMine = includeUnknown && mine.length > 0 && sameLevels(seniorityLevels, mine);
 
   const toggle = (level: SeniorityLevel, on: boolean) => {
     const next = on
@@ -129,7 +129,7 @@ export function ExperienceLevelList({ className }: { className?: string }) {
       <fieldset>
         <legend className="sr-only">Experience levels to show</legend>
         <ExperienceCountBreakdown className="mb-1 font-medium text-foreground" />
-        <p className="mb-2 text-caption-sm text-muted-foreground">Counts use your selected date window and other filters.</p>
+        <p className="mb-2 text-caption-sm text-muted-foreground">Your preferences and resume set the default. We use job titles and experience requirements to determine the level of each role. Counts reflect your dates and other filters.</p>
         <ul className="space-y-1">
           {SENIORITY_LEVELS.map((level) => {
             const checked = seniorityLevels.includes(level);
@@ -163,29 +163,31 @@ export function ExperienceLevelList({ className }: { className?: string }) {
               </li>
             );
           })}
-          <li className="flex items-center gap-3 rounded-md bg-muted/60 px-2 py-2">
-            <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden />
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-medium leading-tight">No level stated</span>
-              <span className="block text-caption-sm text-muted-foreground">Always included so you don't miss a role</span>
-            </span>
-            <span className="shrink-0 font-mono text-caption-sm tabular-nums text-muted-foreground">{counts.unknown}</span>
+          <li>
+            <label className={cn('flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 hover:bg-muted', includeUnknown && 'bg-muted/60')}>
+              <Checkbox checked={includeUnknown} onCheckedChange={(v) => setSeniorityLevels(seniorityLevels, v === true)} />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium leading-tight">No level stated</span>
+                <span className="block text-caption-sm text-muted-foreground">Includes estimates and roles awaiting a description</span>
+              </span>
+              <span className="shrink-0 font-mono text-caption-sm tabular-nums text-muted-foreground">{counts.unknown}</span>
+            </label>
           </li>
         </ul>
       </fieldset>
 
       <div className="flex items-center justify-between gap-2 border-t pt-3">
         <p className="text-caption-sm leading-snug text-muted-foreground" data-testid="seniority-basis">
-          {seniorityLevels.length
+          {!includeUnknown ? 'Only roles with a stated level or experience requirement are shown.' : seniorityLevels.length
             ? 'Selected levels and roles with no level stated are shown.'
             : 'Showing every level.'}
         </p>
-        {seniorityLevels.length > 0 && (
+        {(seniorityLevels.length > 0 || !includeUnknown) && (
           <Button
             variant="ghost"
             size="sm"
             className="hit-target h-8 shrink-0 px-2 text-xs"
-            onClick={() => setSeniorityLevels([])}
+            onClick={() => setSeniorityLevels([], true)}
           >
             Show all levels
           </Button>
@@ -198,18 +200,18 @@ export function ExperienceLevelList({ className }: { className?: string }) {
 /** The Experience segment of the search bar: what is applied, at a glance,
  *  and the checklist behind it. */
 export function ExperienceLevelPicker() {
-  const { seniorityLevels, experienceView } = useCombinedJobsCtx();
+  const { seniorityLevels, includeUnknown = true, experienceView } = useCombinedJobsCtx();
   const mine = experienceView?.levels ?? [];
-  const isMine = mine.length > 0 && sameLevels(seniorityLevels, mine);
-  const changed = mine.length > 0 ? !isMine : seniorityLevels.length > 0;
+  const isMine = includeUnknown && mine.length > 0 && sameLevels(seniorityLevels, mine);
+  const changed = !includeUnknown || (mine.length > 0 ? !isMine : seniorityLevels.length > 0);
 
   return (
     <SearchSegment
       icon={GraduationCap}
       label="Experience"
-      value={summary(seniorityLevels)}
+      value={summary(seniorityLevels, includeUnknown)}
       tag={isMine ? 'Your level' : undefined}
-      ariaLabel={`Experience level: ${summary(seniorityLevels)}`}
+      ariaLabel={`Experience level: ${summary(seniorityLevels, includeUnknown)}`}
       changed={changed}
       testId="search-segment-level"
     >
