@@ -7,6 +7,8 @@
  * Auth expiry is graceful: a 401 clears the token in the service worker, so the
  * next status read simply shows "signed out" — the popup never spins on a dead
  * token, and error messages are friendly (never a raw fetch error). */
+import { publicJobLink, shareMessages } from "./lib/jobLink.js";
+
 const send = (msg) => new Promise((res) => chrome.runtime.sendMessage(msg, res));
 const $ = (id) => document.getElementById(id);
 
@@ -14,6 +16,34 @@ const APP = (self.JOBPILOT_CONFIG && JOBPILOT_CONFIG.WEB_APP_ORIGIN) || "#";
 $("openapp").href = APP;
 
 let connected = false;
+let shareUrl = "";
+
+async function prepareShare() {
+  $("share-box").hidden = true;
+  if (!connected) return;
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    shareUrl = tab && !tab.incognito ? publicJobLink(tab.url) : "";
+    if (!shareUrl) return;
+    $("share-link").textContent = shareUrl;
+    $("share").disabled = false;
+    $("share-status").textContent = "Only this public link will be sent. Your application stays private.";
+    $("share-box").hidden = false;
+  } catch (_) { /* Chrome can withhold access to a restricted tab. */ }
+}
+
+$("share").addEventListener("click", async () => {
+  if (!connected || !shareUrl || $("share").disabled) return;
+  $("share").disabled = true;
+  $("share-status").textContent = "Checking the employer's listing...";
+  const r = await send({ type: "SHARE_JOB", url: shareUrl });
+  const status = r?.data?.status;
+  $("share-status").textContent = r?.ok
+    ? shareMessages[status] || "Could not confirm this posting. Please retry."
+    : friendlyError(r);
+  $("share").disabled = ["added", "already_listed", "pending"].includes(status);
+  if (r?.status === 401) refresh();
+});
 
 // Turn a proxy result into a calm, human message (never a raw exception string).
 function friendlyError(r) {
@@ -35,6 +65,7 @@ function setPrimary(label, primary) {
 async function refresh() {
   const st = await send({ type: "GET_STATUS" });
   connected = !!(st && st.hasToken);
+  void prepareShare();
   $("dot").classList.toggle("on", connected);
 
   if (connected) {

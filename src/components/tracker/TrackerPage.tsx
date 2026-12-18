@@ -24,6 +24,7 @@ import { appliedDayOf } from '@/lib/applicationDates';
 import { notifyError } from '@/lib/notify';
 
 import ApplicationDetail from './ApplicationDetail';
+import { ShareJob } from '@/components/job-search/ShareJob';
 import FocusView from './FocusView';
 import InsightsView from './InsightsView';
 import StageRail from './StageRail';
@@ -233,6 +234,10 @@ export default function TrackerPage() {
    */
   const header = (
     <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
+        <p className="text-body-sm text-muted-foreground">Found a job outside Aspirely? Help others find it too.</p>
+        <ShareJob />
+      </div>
       <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card shadow-soft">
         {!loading && !loadError && records.length > 0 && (
           <JourneyStrip insights={insights} onOpen={openSummary} />

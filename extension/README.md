@@ -137,11 +137,12 @@ single file. It is **not** a build step.
 - `manifest.json` — MV3 manifest. Permissions are the audited minimum the code
   actually calls (a CWS automated review rejects any requested-but-unused
   permission — ApplyPilot was rejected for exactly this with `scripting`):
-  `storage` only, plus `host_permissions` for the Aspirely API (`aspirely.me`)
-  — content-script injection on the ATS domains is granted by
-  `content_scripts.matches` alone and needs no host_permissions, and nothing
-  uses `chrome.scripting`/`activeTab`/`tabs`. If you add a feature that calls a
-  new `chrome.*` API, add its permission then — never pre-emptively.
+  `storage` for settings and sign-in, `activeTab` to preview a public posting
+  link when the popup opens, and host access for the Aspirely API. Content
+  scripts run only on the domains in `content_scripts.matches`.
+- To contribute an opening, open its public job page, open the popup, review
+  the link and choose **Share with Aspirely**. Closing the popup after submission
+  leaves the server check running. Repeating a share is safe.
 - `config.js` — your API base + web-app origin + LLM-disambiguation toggle (edit this)
 - `background.js` — service worker: token storage + API proxy (`/apply/profile`,
   `/apply/answer`, gated `field-map`, `/apply/auto-submit/*`); validates every message

@@ -33,7 +33,7 @@
 <body>
   <span class="mark">A</span>
   <h1>Privacy Policy: Aspirely Apply Assistant</h1>
-  <p class="updated">Last updated: November 11, 2026</p>
+  <p class="updated">Last updated December 18, 2026</p>
 
   <p>Aspirely Apply Assistant ("the extension") helps you fill job-application forms and draft
   resume-grounded answers to application questions. This policy explains what data it handles
@@ -57,6 +57,10 @@
   <p>The extension communicates only with <strong>the Aspirely backend</strong> (the API that powers
   your Aspirely account). It sends data only for these purposes:</p>
   <ul>
+    <li><strong>Job sharing</strong> sends the displayed posting link when you choose Share with Aspirely.
+      Tracking parameters are removed. Verified openings can appear in Jobs for other users.
+      Unverified links may be held for review for 30 days after the last share. Your identity,
+      form entries and application status stay out of the shared listing.</li>
     <li><strong>Profile sync:</strong> the extension requests your resume-derived profile from your
       Aspirely account to seed the local profile.</li>
     <li><strong>Answer drafting:</strong> when you use "Draft an answer", the question text is sent
@@ -66,15 +70,15 @@
       the Aspirely app AND enabled the device switch, the extension checks your approved-applications
       list and reports back after submitting an application you approved.</li>
   </ul>
-  <p>The extension does <strong>not</strong> send page contents, keystrokes, or browsing activity
-  anywhere. (An optional AI field-matching mode exists in the code but ships disabled; if ever
+  <p>Job sharing sends no page contents, keystrokes or browsing history.
+  (An optional AI field-matching mode exists in the code but ships disabled; if ever
   enabled it sends only a PII-redacted field label.)</p>
 
   <h2>What the extension does NOT do</h2>
   <ul>
     <li>It does not track your browsing across sites.</li>
     <li>It does not collect analytics or telemetry.</li>
-    <li>It only runs on known job-application domains (see host permissions) plus the Aspirely app
+    <li>Its content scripts only run on known job-application domains plus the Aspirely app
       (for token sync).</li>
     <li>It never solves or bypasses CAPTCHAs.</li>
     <li>It never submits an application unless you explicitly approved that specific application in
@@ -89,9 +93,10 @@
 
   <h2>Permissions</h2>
   <ul>
+    <li><strong>activeTab</strong> lets the popup display the current posting link when opened on an external site.</li>
     <li><strong>storage:</strong> to save your profile, token, and settings locally.</li>
-    <li><strong>host access to the Aspirely backend</strong> (aspirely.me): to sync your profile
-      and draft answers.</li>
+    <li><strong>Host access to the Aspirely backend</strong> (aspirely.me) lets you sync your profile,
+      draft answers and share a public job link.</li>
     <li>Form filling itself uses content scripts that run <strong>only</strong> on the supported
       job-application domains listed in the extension manifest (and on the Aspirely app, to sync
       your sign-in).</li>

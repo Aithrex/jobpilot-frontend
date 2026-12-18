@@ -4,6 +4,7 @@ import { Search } from "lucide-react";
 import { SubNav } from "../SubNav";
 import { JOBS_SECTIONS, appPath } from "../nav.config";
 import { JobFeedSheet } from "@/components/job-search/JobFeedSheet";
+import { ShareJob } from "@/components/job-search/ShareJob";
 import { JobsRefineBar } from "@/components/job-search/JobsRefineBar";
 import { useCombinedJobsCtx } from "@/components/job-search/CombinedJobsProvider";
 import { AnimatedOutlet } from "../AnimatedOutlet";
@@ -132,6 +133,7 @@ export default function DiscoverPage() {
             {showListingRefine && (
               <JobsSearchField className="min-w-0 flex-1 md:ml-auto md:max-w-xs" />
             )}
+            <ShareJob />
           </div>
         )}
         {showListingRefine && (
