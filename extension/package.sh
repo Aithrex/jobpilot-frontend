@@ -21,6 +21,6 @@ zip -r -X "$OUT" \
   manifest.json config.js background.js content.js content.css \
   popup.html popup.js tokensync.js \
   adapters lib icons \
-  -x '*/.DS_Store' >/dev/null
+  -x '*/.DS_Store' '*.d.ts' >/dev/null
 
 echo "Packaged → $OUT"

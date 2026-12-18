@@ -18,6 +18,10 @@ English
 ## Detailed description
 Stop retyping the same details on every job application.
 
+Found a job outside Aspirely? Open the popup, review the public posting link and
+choose Share with Aspirely. Other job seekers can find verified openings without
+seeing who shared them.
+
 Aspirely fills applications the moment you open them: name, contact, links, education,
 experience, skills — even Workday's dropdowns and type-to-search lists. On multi-step
 forms it moves to the next step for you once everything only-you-can-answer is done,
@@ -60,15 +64,18 @@ https://aspirely.me/extension-privacy.html
 
 ## Privacy practices tab (dashboard answers)
 - Single purpose: "Automatically fills job-application forms from the user's own
-  résumé profile and drafts answers to application questions."
+  résumé profile, drafts answers and lets users share public job links."
+- Users can opt to send a public posting URL from the active tab. Disclose this
+  in the store's data collection form alongside profile information.
 - Data collected: "Personally identifiable information (name, email, phone — the user's
   own profile, stored locally)". Not sold; not used for unrelated purposes; not for
   creditworthiness.
 - Permissions justification (request ONLY these — the store auto-rejects
   requested-but-unused permissions; ApplyPilot was rejected for `scripting`):
   - storage: keep the user's own profile/settings on-device
+  - activeTab: preview the current job URL in the popup for voluntary sharing
   - host permission `https://aspirely.me/*`: call the user's own Aspirely API
-    (profile sync, answer drafting) from the service worker
+    (profile sync, answer drafting, voluntary job sharing) from the service worker
   - content scripts (declared matches, not permissions): read & fill the
     application form on the supported ATS domains; sync the sign-in token on
     the Aspirely app

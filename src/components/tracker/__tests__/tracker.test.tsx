@@ -10,12 +10,14 @@ import { formatCivilDay, localDayISO } from '@/lib/applicationDates';
 const listTailoringRecords = vi.fn();
 const getTailoringRecord = vi.fn();
 const updateApplication = vi.fn();
+const shareJob = vi.fn();
 const listGmailSuggestions = vi.fn();
 const applyGmailSuggestion = vi.fn();
 const dismissGmailSuggestion = vi.fn();
 
 vi.mock('@/lib/api', () => ({
   apiService: {
+    shareJob: (...a: unknown[]) => shareJob(...a),
     listTailoringRecords: (...a: unknown[]) => listTailoringRecords(...a),
     getTailoringRecord: (...a: unknown[]) => getTailoringRecord(...a),
     updateApplication: (...a: unknown[]) => updateApplication(...a),
@@ -130,6 +132,43 @@ beforeEach(() => {
 });
 
 describe('views', () => {
+  test('an external link is shared by choice even without an application', async () => {
+    listTailoringRecords.mockResolvedValue({ data: { records: [] } });
+    shareJob.mockResolvedValue({ data: { status: 'pending' } });
+    const user = userEvent.setup();
+    renderTracker();
+    await screen.findByText('No applications yet');
+    await user.click(screen.getByRole('button', { name: 'Share a job' }));
+    const input = screen.getByLabelText('Public job link');
+    await user.type(input, 'https://example.org/jobs/abc/confirmation');
+    const submit = screen.getByRole('button', { name: 'Share with Aspirely' });
+    expect(submit).toBeDisabled();
+    await user.clear(input);
+    await user.paste('https://example.org/jobs/abc?utm_source=test');
+    expect(shareJob).not.toHaveBeenCalled();
+    await user.click(submit);
+    await screen.findByText(/saved for verification/i);
+    expect(shareJob.mock.calls[0][0]).toBe('https://example.org/jobs/abc');
+    expect(updateApplication).not.toHaveBeenCalled();
+  });
+
+  test('sharing a tracked posting never submits the private edit form', async () => {
+    const user = userEvent.setup();
+    listTailoringRecords.mockResolvedValue({ data: { records: [
+      record('r1', 'Old Role', LONG_AGO, 'applied', { job_url: 'https://example.org/jobs/4567#apply', notes: 'private' }),
+    ] } });
+    shareJob.mockResolvedValue({ data: { status: 'already_listed' } });
+    renderTracker();
+    await user.click(await screen.findByRole('tab', { name: /^Applications/ }));
+    await user.click(await screen.findByRole('button', { name: /Old Role/ }));
+    await user.click(await screen.findByRole('button', { name: 'Share this job' }));
+    expect(screen.getByLabelText('Public job link')).toHaveValue('https://example.org/jobs/4567');
+    await user.click(screen.getByRole('button', { name: 'Share with Aspirely' }));
+    await screen.findByText(/already listed/i);
+    expect(shareJob).toHaveBeenCalledTimes(1);
+    expect(updateApplication).not.toHaveBeenCalled();
+  });
+
   test('Gmail remains available when the tracker is empty', async () => {
     listTailoringRecords.mockResolvedValue({ data: { records: [] } });
     renderTracker();

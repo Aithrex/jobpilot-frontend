@@ -27,6 +27,9 @@
         -webkit-font-smoothing: antialiased;
       }
       .wrap { padding: 16px; }
+      #share-box { margin: 5px 0 14px; }
+      #share-link { display: block; font-size: 11px; overflow-wrap: anywhere; max-height: 72px; overflow: auto; margin-bottom: 7px; }
+      #share-status { font-size: 12px; line-height: 1.45; }
 
       /* Brand */
       .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
@@ -126,6 +129,11 @@
       <div class="status"><span id="dot" class="dot"></span><span id="statustext">Checking…</span></div>
 
       <button id="primary" class="primary">Open Aspirely to sign in</button>
+      <section id="share-box" aria-label="Share a job" hidden>
+        <div id="share-link"></div>
+        <button id="share" type="button" disabled>Share with Aspirely</button>
+        <div id="share-status" role="status">Only this public link will be sent. Your application stays private.</div>
+      </section>
 
       <div class="explain">
         Aspirely fills standard fields (name, contact, links) and drafts
@@ -182,10 +190,10 @@
 
       <div class="foot">
         <a id="openapp" href="#" target="_blank" rel="noopener">Open the Aspirely app ↗</a>
-        <span class="ver">v0.3.1</span>
+        <span class="ver">v0.4.0</span>
       </div>
     </div>
     <script src="config.js"></script>
-    <script src="popup.js"></script>
+    <script type="module" src="popup.js"></script>
   </body>
 </html>

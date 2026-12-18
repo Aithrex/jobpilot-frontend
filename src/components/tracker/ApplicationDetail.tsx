@@ -11,6 +11,7 @@ import { ExternalLink, Loader2, Wand2 } from 'lucide-react';
 
 import type { ApplicationStatus, TailoringRecord } from '@/types/resume';
 import { Button } from '@/components/ui/button';
+import { ShareJob } from '@/components/job-search/ShareJob';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import {
@@ -198,6 +199,7 @@ export default function ApplicationDetail({
         </Button>
       )}
 
+      <ShareJob initialUrl={jobUrl} />
       <form onSubmit={save} className="space-y-3">
         <Field label="Recruiter">
           <Input

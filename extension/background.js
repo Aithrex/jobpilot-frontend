@@ -67,6 +67,37 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         return;
       }
       switch (msg.type) {
+        case "SHARE_JOB": {
+          // Content scripts cannot submit a page on the user's behalf.
+          if (_sender.url !== chrome.runtime.getURL("popup.html") || _sender.tab ||
+              typeof msg.url !== "string" || !msg.url.startsWith("https://") ||
+              msg.url.length > 2000 || !(await getToken())) {
+            sendResponse({ ok: false, error: "Open the extension and sign in to share." });
+            break;
+          }
+          const submitted = await apiFetch("/jobs/share", {
+            method: "POST", body: JSON.stringify({ url: msg.url }),
+          });
+          if (!submitted.ok) { sendResponse(submitted); break; }
+          const id = submitted.data?.job_id;
+          if (!id) { sendResponse({ ok: false, error: "Please retry sharing." }); break; }
+          let answer = { ok: false, error: "Still checking. Try again in a minute." };
+          for (let i = 0; i < 30; i++) {
+            await new Promise(resolve => setTimeout(resolve, 2000));
+            const poll = await apiFetch("/resume/job/" + encodeURIComponent(id));
+            if (!poll.ok) { answer = poll; break; }
+            if (poll.data?.status === "completed") {
+              answer = { ok: true, data: { status: poll.data.result?.status } };
+              break;
+            }
+            if (poll.data?.status === "failed") {
+              answer = { ok: false, error: "Could not verify the link. Please retry." };
+              break;
+            }
+          }
+          sendResponse(answer);
+          break;
+        }
         case "SET_TOKEN": {
           const token = typeof msg.token === "string" ? msg.token.trim() : "";
           if (token) await chrome.storage.local.set({ jp_token: token });

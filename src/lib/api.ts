@@ -11,6 +11,7 @@
  */
 
 import { userFacingError } from './errorCopy';
+import type { JobShareResult } from '../../extension/lib/jobLink.js';
 import { viewerTimeZone, viewerTzOffsetMinutes } from './viewerTimezone';
 import { toast } from 'sonner';
 
@@ -1648,6 +1649,17 @@ class ApiService {
   // ============================================
   // Job Search endpoints (/api/jobs)
   // ============================================
+
+  async shareJob(url: string, signal?: AbortSignal): Promise<ApiResponse<JobShareResult>> {
+    const submitted = await this.request<{ job_id: string }>(
+      '/jobs/share', { method: 'POST', body: JSON.stringify({ url }) }, 30000, { signal },
+    );
+    if (submitted.error || !submitted.data?.job_id) {
+      const message = submitted.errorPayload?.message;
+      return { error: typeof message === 'string' ? message : submitted.error || 'Could not share this link.' };
+    }
+    return this.pollJob<JobShareResult>(submitted.data.job_id, 60000, signal);
+  }
 
   async searchJobs(
     params: {
