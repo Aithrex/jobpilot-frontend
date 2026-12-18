@@ -36,7 +36,7 @@ import { apiService } from '@/lib/api';
 import { atsOverall } from '@/lib/atsScores';
 import { isTrimmedOutcome, resumeTrimDescription } from '@/lib/resumeLayoutSpec';
 import { formatDate } from '@/components/resume/ResumeDashboard';
-import type { TailoringRecord, TailoringVersion } from '@/types/resume';
+import type { SavedAtsScore, TailoringRecord, TailoringVersion } from '@/types/resume';
 import type { HistoryPreset, TailoringHistoryQuery } from '@/types/tailoringHistory';
 import { useTailoringHistory } from './useTailoringHistory';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -67,6 +67,11 @@ const sourceBadge: Record<TailoringVersion['source'], { label: string; cls: stri
   regenerated: { label: 'Regenerated', cls: 'bg-info/10 text-info border-info/25' },
   edited: { label: 'Edited', cls: 'bg-warning/10 text-warning border-warning/25' },
 };
+
+function canRecoverScore(score?: SavedAtsScore | null): boolean {
+  return score == null || (score.overall == null && score.overall_unavailable === true &&
+    score.schema_version !== 3 && score.schema_version !== 4 && score.assessment_version !== 'assessment-v2');
+}
 
 function atsColor(score?: number): string {
   if (score === undefined || score === null) return 'text-muted-foreground';
@@ -100,6 +105,7 @@ export default function TailoredPage() {
   const [downloading, setDownloading] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [scoring, setScoring] = useState<string | null>(null);
   const [settingCurrent, setSettingCurrent] = useState<string | null>(null);
   const [diffRecord, setDiffRecord] = useState<TailoringRecord | null>(null);
   // Destructive deletes are confirmed through an AlertDialog (never
@@ -322,6 +328,29 @@ export default function TailoredPage() {
     }
   }, [handleDownloadVersion]);
 
+  const recoverScore = async (id: string, versionId: string) => {
+    setScoring(id);
+    try {
+      const { data, error } = await apiService.recoverTailoringScore(id, versionId);
+      const overall = data?.ats_scores?.overall;
+      if (!data?.saved || typeof overall !== 'number') {
+        toast.error(error || data?.ats_scores?.ats?.reason || 'Could not save the score. Refresh history and retry.');
+        return;
+      }
+      setRecords(rows => rows.map(row => {
+        if (row.record_id !== id || row.current_version_id !== versionId) return row;
+        return {
+          ...row, ats_scores: { overall },
+          versions: row.versions?.map(v => v.version_id === versionId ? { ...v, ats_scores: { overall } } : v),
+        };
+      }));
+    } catch {
+      toast.error('Could not calculate the score. Please try again.');
+    } finally {
+      setScoring(null);
+    }
+  };
+
   const handleSetCurrent = useCallback(async (recordId: string, versionId: string) => {
     setSettingCurrent(versionId);
     const resp = await apiService.setCurrentResumeVersion(recordId, versionId);
@@ -329,7 +358,10 @@ export default function TailoredPage() {
     if (resp.error) { toast.error("Couldn't make that the current version"); return; }
     toast.success('Marked as current version');
     setRecords(prev => prev.map(r =>
-      r.record_id === recordId ? { ...r, current_version_id: versionId } : r,
+      r.record_id === recordId ? {
+        ...r, current_version_id: versionId,
+        ats_scores: r.versions?.find(v => v.version_id === versionId)?.ats_scores ?? null,
+      } : r,
     ));
   }, []);
 
@@ -754,6 +786,16 @@ export default function TailoredPage() {
                       )}
                     </div>
 
+                    {currentId && canRecoverScore(rec.ats_scores) && canRecoverScore(versions.find(v => v.version_id === currentId)?.ats_scores) && (
+                      <button
+                        type="button"
+                        disabled={scoring !== null || settingCurrent !== null}
+                        onClick={() => recoverScore(rec.record_id, currentId)}
+                        className={`min-h-11 px-3 rounded-control text-sm font-medium text-primary hover:bg-primary/10 disabled:opacity-50 ${focusRing}`}
+                      >
+                        {scoring === rec.record_id ? 'Scoring saved resume...' : 'Calculate ATS score'}
+                      </button>
+                    )}
                     {versions.length >= 2 && (
                       <div className="flex items-center justify-end">
                         <button

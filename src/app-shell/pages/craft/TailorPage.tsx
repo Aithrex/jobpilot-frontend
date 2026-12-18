@@ -168,7 +168,8 @@ export default function TailorPage() {
   const pendingJobIdRef = useRef<string | null>(null);
   // Resume Platform v3: base rows are identified by resume_id (no s3_key).
   const activeResumeRef = useRef<{ filename: string; resume_id: string } | null>(null);
-  const atsAutoTriggered = useRef(false);
+  // Each draft owns its fallback score. A previous save may still be pending.
+  const pendingRecord = useRef<Promise<void> | null>(null);
 
   const [downloading, setDownloading] = useState<'pdf' | 'docx' | null>(null);
   const [editing, setEditing] = useState(false);
@@ -334,6 +335,7 @@ export default function TailorPage() {
       jdRawText: string,
       atsScores?: ATSScores,
       workerRecordId?: string,
+      signal?: AbortSignal,
     ) => {
       try {
         const resp = await apiService.saveTailoringRecord({
@@ -345,6 +347,7 @@ export default function TailorPage() {
           base_resume_filename: activeResumeRef.current?.filename || '',
           source_job_id: pendingJobIdRef.current || undefined,
         });
+        if (signal?.aborted) return;
         if (resp.error) {
           // The worker-persisted record exists server-side even though the
           // settle failed - keep the id so downloads/regens still attach.
@@ -355,21 +358,20 @@ export default function TailorPage() {
           return;
         }
         if (resp.data?.record_id) {
-          const isNewRecord = !recordIdRef.current;
           recordIdRef.current = resp.data.record_id;
-          if (isNewRecord) {
-            window.dispatchEvent(new CustomEvent('resume:application-saved'));
-          }
+          window.dispatchEvent(new CustomEvent('resume:application-saved'));
         }
       } catch {
+        if (signal?.aborted) return;
         toast.error("Couldn't save this tailoring to your history");
       }
     },
     [],
   );
 
-  const updateRecordATS = useCallback(async (atsScores: ATSScores) => {
-    if (!recordIdRef.current) return;
+  const updateRecordATS = useCallback(async (atsScores: ATSScores, signal: AbortSignal) => {
+    await pendingRecord.current;
+    if (signal.aborted || !recordIdRef.current) return;
     try {
       const resp = await apiService.saveTailoringRecord({
         record_id: recordIdRef.current,
@@ -413,7 +415,7 @@ export default function TailorPage() {
             }
             if (typeof next === 'number') prevOverallRef.current = next;
             setResult((p) => (p ? { ...p, ats_scores: r.data!.ats_scores } : p));
-            updateRecordATS(r.data.ats_scores);
+            void updateRecordATS(r.data.ats_scores, ctrl.signal);
             setScoreStale(false);
             // The score is the first thing to see. Lines that need a check
             // show as a warning right under it, one click away.
@@ -431,18 +433,28 @@ export default function TailorPage() {
     [updateRecordATS],
   );
 
-  /* ── Auto-trigger ATS scoring once a tailored result lands ───────────────── */
+  // Older workers and transient initial scoring failures still get one
+  // attempt. Cancelling the timer leaves the next draft eligible.
   useEffect(() => {
-    if (result && !result.ats_scores && !atsLoading && !atsAutoTriggered.current) {
-      atsAutoTriggered.current = true;
-      const t = setTimeout(() => runAtsScoring(result), 500);
-      return () => clearTimeout(t);
-    }
-  }, [result, atsLoading, runAtsScoring]);
+    if (!result || result.ats_scores || atsLoading || atsError || scoreStale || phase) return;
+    const t = setTimeout(() => runAtsScoring(result), 500);
+    return () => clearTimeout(t);
+  }, [result, atsLoading, atsError, scoreStale, phase, runAtsScoring]);
+
+  const resetScoring = useCallback(() => {
+    atsAbortRef.current?.abort();
+    setAtsLoading(false);
+    setAtsError('');
+    setScoreStale(false);
+    setScoreDelta(null);
+    prevOverallRef.current = null;
+  }, []);
 
   /* ── Re-score after edits (gradient is honest now; the number may move). ─ */
   useEffect(() => {
     if (!result || !scoreStale || phase !== null) return;
+    atsAbortRef.current?.abort();
+    setAtsLoading(false);
     const t = setTimeout(() => runAtsScoring(result, { silent: true }), 800);
     return () => clearTimeout(t);
   }, [result, scoreStale, phase, runAtsScoring]);
@@ -454,6 +466,15 @@ export default function TailorPage() {
     const ctrl = new AbortController();
     tailorAbortRef.current = ctrl;
 
+    regenAbortRef.current?.abort();
+    resetScoring();
+    recordIdRef.current = null;
+    pendingRecord.current = null;
+    setBaseResume(null);
+    setPreviousResume(null);
+    setRegenView('tailored');
+    applyPromptShownRef.current = false;
+    if (tailorTimerRef.current) clearInterval(tailorTimerRef.current);
     setPhase('submitting');
     setTailorPct(null);
     setTailorError('');
@@ -502,10 +523,7 @@ export default function TailorPage() {
         : { resume_id: baseChoice, preferences: formatPrefs },
     );
 
-    if (ctrl.signal.aborted) {
-      cleanup();
-      return;
-    }
+    if (ctrl.signal.aborted) return;
     cleanup();
 
     if (combined.error) {
@@ -565,7 +583,12 @@ export default function TailorPage() {
     } else {
       setBaseSelection(null);
     }
+    const scores = combined.data.ats_scores ?? undefined;
+    recordIdRef.current = combined.data.record_id || null;
+    prevOverallRef.current = scores?.overall ?? null;
+    setInspectorTab('ats');
     setResult({
+      ats_scores: scores,
       jd_analysis: analysis,
       tailored_resume: tailoredResume,
       base_selection: selection || undefined,
@@ -581,14 +604,15 @@ export default function TailorPage() {
         timestamp: Date.now(),
       },
     ]);
-    await saveRecord(
+    pendingRecord.current = saveRecord(
       analysis,
       tailoredResume,
       jdText,
-      undefined,
+      combined.data.record_id ? undefined : scores,
       combined.data.record_id,
+      ctrl.signal,
     );
-  }, [jdText, saveRecord, applyUsage, refreshUsage, upgrade, baseChoice]);
+  }, [jdText, saveRecord, applyUsage, refreshUsage, upgrade, baseChoice, formatPrefs, resetScoring]);
 
   const handleCancel = useCallback(() => {
     tailorAbortRef.current?.abort();
@@ -732,10 +756,13 @@ export default function TailorPage() {
       return;
     }
     if (resp.data?.tailored_resume) {
+      resetScoring();
+      const scores = resp.data.ats_scores ?? undefined;
+      prevOverallRef.current = scores?.overall ?? null;
       if (result?.tailored_resume) setPreviousResume(result.tailored_resume);
       setResult((prev) =>
         prev
-          ? { ...prev, tailored_resume: resp.data!.tailored_resume, ats_scores: undefined }
+          ? { ...prev, tailored_resume: resp.data!.tailored_resume, ats_scores: scores }
           : prev,
       );
       const feedbackSnippet = regenFeedback.trim().slice(0, 60);
@@ -749,10 +776,11 @@ export default function TailorPage() {
         ...v,
       ]);
       if (recordIdRef.current) {
-        apiService
+        pendingRecord.current = apiService
           .saveResumeVersion(recordIdRef.current, {
             tailored_resume: resp.data!.tailored_resume,
             source: 'regenerated',
+            ats_scores: scores,
             user_feedback: regenFeedback.trim() || undefined,
             set_current: true,
           })
@@ -776,9 +804,8 @@ export default function TailorPage() {
       setRegenView('tailored');
       setInspectorTab('ats');
       toast.success('Resume regenerated. Previous version kept for comparison');
-      atsAutoTriggered.current = false;
     }
-  }, [result, regenFeedback, upgrade, baseSelection]);
+  }, [result, regenFeedback, upgrade, baseSelection, resetScoring]);
 
   /* ── Cover letter ────────────────────────────────────────────────────────── */
   const handleCoverLetter = useCallback(async () => {
@@ -1015,7 +1042,6 @@ export default function TailorPage() {
   const handleRescore = useCallback(() => {
     if (atsLoading) return;
     setResult((prev) => (prev ? { ...prev, ats_scores: undefined } : prev));
-    atsAutoTriggered.current = false;
     setScoreStale(false);
     setAtsError('');
   }, [atsLoading]);
@@ -1052,10 +1078,9 @@ export default function TailorPage() {
     setPreviousResume(null);
     setRegenView('tailored');
     setReviewDecisions({});
-    setScoreStale(false);
-    atsAutoTriggered.current = false;
+    resetScoring();
     toast.success(`Restored "${version.label}"`);
-  }, []);
+  }, [resetScoring]);
 
   const handleRevert = useCallback(() => {
     if (!previousResume) return;
@@ -1065,10 +1090,9 @@ export default function TailorPage() {
     setPreviousResume(null);
     setRegenView('tailored');
     setReviewDecisions({});
-    setScoreStale(false);
-    atsAutoTriggered.current = false;
+    resetScoring();
     toast.success('Reverted to previous version');
-  }, [previousResume]);
+  }, [previousResume, resetScoring]);
 
   const handleStartNew = useCallback(() => {
     setJdText('');
@@ -1092,14 +1116,14 @@ export default function TailorPage() {
     setVersions([]);
     setDismissedNudges(new Set());
     setReviewDecisions({});
-    setScoreStale(false);
-    setScoreDelta(null);
-    prevOverallRef.current = null;
+    tailorAbortRef.current?.abort();
+    regenAbortRef.current?.abort();
+    resetScoring();
     recordIdRef.current = null;
-    atsAutoTriggered.current = false;
+    pendingRecord.current = null;
     setApplyPromptOpen(false);
     applyPromptShownRef.current = false;
-  }, []);
+  }, [resetScoring]);
 
   const handleRetryFetch = useCallback(async () => {
     if (!pendingJobUrl || retryingJdFetch) return;

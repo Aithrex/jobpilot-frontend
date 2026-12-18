@@ -46,7 +46,7 @@ const TONES: Record<string, Tone> = {
 /** One line that answers "can I send this?". */
 function verdict(score: number | null): string | null {
   if (score == null) return null;
-  if (score >= 80) return 'Ready to send';
+  if (score >= 80) return 'Strong match on this rubric';
   if (score >= 70) return 'Close. The fixes below help most.';
   if (score >= 55) return 'Worth fixing before you apply';
   return 'Needs work before you apply';
@@ -63,7 +63,7 @@ function legacyBand(score: number): { band: string; label: string } {
 }
 
 export const ATS_SCORE_HINT =
-  'How an applicant tracking system and a recruiter would rank this resume for this job. Skills count most when a job bullet shows them with a result.';
+  'An estimate based on this posting. Each employer sets its own screening criteria. Skills count most when a job bullet shows them with a result.';
 
 function ScoreDial({ score, from, tone }: { score: number | null; from: number | null; tone: Tone }) {
   const reduce = useReducedMotion();
@@ -184,6 +184,9 @@ function Breakdown({ ats }: { ats: AtsResult }) {
         How it is scored
         <ChevronDown className="h-4 w-4 transition-transform duration-200 group-open:rotate-180" aria-hidden />
       </summary>
+      <p className="px-5 pb-3 text-caption text-muted-foreground">
+        Aspirely estimate ({ats.version}). Employers set their own criteria.
+      </p>
       <ul className="space-y-2.5 px-5 pb-4">
         {ats.components.map((c) => {
           const pct = c.max ? Math.round((c.points / c.max) * 100) : 0;
@@ -201,9 +204,15 @@ function Breakdown({ ats }: { ats: AtsResult }) {
                   style={{ width: `${pct}%` }}
                 />
               </div>
+              {c.note && <p className="mt-1 text-caption text-muted-foreground">{c.note}</p>}
             </li>
           );
         })}
+        {ats.caps?.map((cap) => (
+          <li key={cap.key} className="text-caption text-muted-foreground">
+            <span className="font-semibold">Maximum {cap.limit}/100. </span>{cap.reason}
+          </li>
+        ))}
         {ats.deductions?.map((d) => (
           <li key={d.key} className="flex items-baseline justify-between gap-3 text-caption text-destructive">
             <span>{d.reason}</span>
@@ -230,6 +239,7 @@ export function AtsScoreCard({ scores, loading, error, stale, onRescore, jobTitl
   const ats = scores?.ats;
   const overall = typeof scores?.overall === 'number' ? scores.overall : null;
   const score = ats ? ats.score : overall;
+  const reason = error || (ats?.band === 'unavailable' ? ats.reason : undefined);
   const { band, label } = ats ? { band: ats.band, label: ats.label } : score != null ? legacyBand(score) : { band: 'unavailable', label: 'Not scored' };
   const tone = TONES[band] ?? TONES.unavailable;
   const before = typeof scores?.ats_before?.score === 'number' ? scores.ats_before.score : null;
@@ -270,9 +280,9 @@ export function AtsScoreCard({ scores, loading, error, stale, onRescore, jobTitl
               <p className="text-caption text-muted-foreground">Reading it the way an ATS does</p>
             </div>
           </div>
-        ) : error && score == null ? (
+        ) : reason && score == null ? (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-control border border-destructive/30 bg-destructive/10 px-4 py-3" role="alert">
-            <p className="min-w-0 flex-1 text-sm text-destructive">{error}</p>
+            <p className="min-w-0 flex-1 text-sm text-destructive">{reason}</p>
             {onRescore && (
               <Button variant="outline" size="sm" onClick={onRescore} className="min-h-10 shrink-0">
                 Try again
@@ -300,9 +310,6 @@ export function AtsScoreCard({ scores, loading, error, stale, onRescore, jobTitl
                   <span className="font-medium">Now</span> {score}
                   {gain > 0 && <span className="font-medium">(+{gain})</span>}
                 </p>
-              )}
-              {ats?.band === 'unavailable' && ats.reason && (
-                <p className="text-caption text-muted-foreground">{ats.reason}</p>
               )}
             </div>
           </div>

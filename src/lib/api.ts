@@ -2283,6 +2283,7 @@ class ApiService {
     ApiResponse<{
       jd_analysis: import('../types/resume').JDAnalysis;
       tailored_resume: import('../types/resume').TailoredFullResume;
+      ats_scores?: import('../types/resume').ATSScores | null;
       // Post-backfill base resume (present on new backends) - enables
       // diff-vs-base without a second round-trip.
       base_resume?: import('../types/resume').TailoredFullResume;
@@ -2323,6 +2324,7 @@ class ApiService {
     return this.pollJob<{
       jd_analysis: import('../types/resume').JDAnalysis;
       tailored_resume: import('../types/resume').TailoredFullResume;
+      ats_scores?: import('../types/resume').ATSScores | null;
       base_resume?: import('../types/resume').TailoredFullResume;
       record_id?: string;
       base_selection?: import('../types/resume').BaseResumeSelection;
@@ -2360,6 +2362,7 @@ class ApiService {
   ): Promise<
     ApiResponse<{
       tailored_resume: import('../types/resume').TailoredFullResume;
+      ats_scores?: import('../types/resume').ATSScores | null;
     }>
   > {
     const submitResp = await this.request<{ job_id: string }>(
@@ -2387,6 +2390,7 @@ class ApiService {
 
     return this.pollJob<{
       tailored_resume: import('../types/resume').TailoredFullResume;
+      ats_scores?: import('../types/resume').ATSScores | null;
     }>(submitResp.data.job_id, 300000, signal);
   }
 
@@ -2407,6 +2411,18 @@ class ApiService {
     });
     if (!response.data?.job_id) return response;
     return this.pollJob<{ rewritten: string }>(response.data.job_id, 120000);
+  }
+
+  async recoverTailoringScore(recordId: string, versionId: string) {
+    const response = await this.request<{ job_id: string }>('/resume/ats-scores', {
+      method: 'POST',
+      body: JSON.stringify({ recover_record_id: recordId, version_id: versionId }),
+    });
+    type Recovery = { saved: boolean; ats_scores: { overall: number | null; ats?: { reason?: string } } | null };
+    if (!response.data?.job_id) {
+      return { error: response.error || 'Could not start scoring.' } as ApiResponse<Recovery>;
+    }
+    return this.pollJob<Recovery>(response.data.job_id, 120000);
   }
 
   async fetchATSScores(
