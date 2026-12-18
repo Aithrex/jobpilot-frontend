@@ -5,6 +5,9 @@ import path from 'path';
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
   base: '/', // absolute paths required for SPA routing on sub-paths
+  // Older /assets/<hash> URLs can carry a year-long cached 404 from the
+  // December outage. Move the whole module graph, including unchanged chunks.
+  build: { assetsDir: 'assets/v2' },
   plugins: [react()],
   resolve: {
     alias: {
