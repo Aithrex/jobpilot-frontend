@@ -621,6 +621,13 @@ export interface TailorJobProgress {
 // ─── Tailoring record + versioning types ──────────────────────────────────
 export type VersionSource = "initial" | "regenerated" | "edited";
 
+export type SavedAtsScore = {
+  overall?: number | null;
+  overall_unavailable?: boolean;
+  schema_version?: number;
+  assessment_version?: string;
+};
+
 export interface TailoringVersion {
   version_id: string;
   version_number: number;
@@ -630,7 +637,7 @@ export interface TailoringVersion {
   created_at: string;
   /** Lists rely only on `overall`; full ATSScores rides along when the API
    * returns whole documents. Use atsOverall() from @/lib/atsScores. */
-  ats_scores?: ATSScores | { overall?: number; schema_version?: number } | null;
+  ats_scores?: ATSScores | SavedAtsScore | null;
   user_feedback?: string | null;
   tailored_resume?: TailoredFullResume;
   files?: Record<
@@ -807,7 +814,7 @@ export interface TailoringRecord {
   base_resume_s3_key?: string;
   base_resume_id?: string;
   base_selection?: BaseResumeSelection;
-  ats_scores?: { overall?: number } | null;
+  ats_scores?: SavedAtsScore | null;
   created_at: string;
   updated_at?: string;
   current_version_id?: string;

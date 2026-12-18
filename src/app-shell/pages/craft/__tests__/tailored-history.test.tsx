@@ -5,7 +5,7 @@ import TailoredPage from '../TailoredPage';
 import { apiService } from '@/lib/api';
 
 vi.mock('@/lib/api', () => ({ apiService: {
-  getTailoringHistoryPage: vi.fn(), listTailoringRecords: vi.fn(), getTailoringRecord: vi.fn(),
+  getTailoringHistoryPage: vi.fn(), listTailoringRecords: vi.fn(), getTailoringRecord: vi.fn(), recoverTailoringScore: vi.fn(),
 } }));
 vi.mock('@/components/resume/ResumeDashboard', () => ({ formatDate: (date: string) => date }));
 
@@ -27,6 +27,21 @@ beforeEach(() => {
 });
 
 describe('on-demand tailored history', () => {
+  test.each([undefined, { overall: null, overall_unavailable: true }])('recovers the current missing score %j', async (scores) => {
+    const row = { ...record('first'), current_version_id: 'v1', jd_text: 'Developer', ats_scores: scores,
+      versions: [{ version_id: 'v1', version_number: 1, source: 'initial' as const, created_at: '2026-01-01', content_hash: 'hash', ats_scores: scores }] };
+    vi.mocked(apiService.getTailoringRecord).mockResolvedValueOnce({ data: { record: row } });
+    vi.mocked(apiService.recoverTailoringScore).mockResolvedValueOnce({ data: {
+      saved: true, ats_scores: { overall: 76 },
+    } });
+    mount();
+    fireEvent.click(await screen.findByText('Engineer first · Acme'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Calculate ATS score' }));
+    expect(apiService.recoverTailoringScore).toHaveBeenCalledWith('first', 'v1');
+    await waitFor(() => expect(screen.getAllByText('ATS score 76')).toHaveLength(2));
+    expect(screen.queryByText('Calculate ATS score')).toBeNull();
+  });
+
   test('loads one page, shows server counts, and waits for Load more', async () => {
     mount();
     await screen.findByText('Engineer first · Acme');
