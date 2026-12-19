@@ -2,6 +2,7 @@ import { inPlace, type PlaceSelection } from '@/lib/places';
 import type { CompanyType, WorkdayJob, WorkdayRecency } from '@/types/jobs';
 import {
   inRecencyWindow,
+  jobTitleOf,
   isAppliedPipelineStatus,
   matchesSeniorityLevels,
   RECENCY_OPTIONS,
@@ -10,16 +11,42 @@ import {
   sortJobsByMode,
   type SeniorityLevel,
 } from '@/lib/careerJobs';
-import { isFitScored, isWeakerFit } from '@/components/job-search/fitBands';
+import { fitBandOf, isFitScored, isWeakerFit } from '@/components/job-search/fitBands';
 import { isHiddenJob } from '@/lib/hiddenJobs';
 
-/** Apply once, after the board has settled and all visibility filters have run. */
-export function initialRecency(counts: Record<WorkdayRecency, number>): WorkdayRecency {
-  return counts.today === 0 && counts['7d'] > 0 ? '7d' : 'today';
+// As in inventory_feed.title_phrases, ignore level markers (already filtered)
+// and never use a generic noun such as "Engineer" as a discipline.
+const genericRole = /^(engineer|developer|analyst|manager|scientist|specialist|consultant|architect|administrator|intern)$/;
+function rolePhrase(title: string): string {
+  return title.toLowerCase()
+    .replace(/\b(front|back)[ -]+end\b/g, '$1end')
+    .replace(/\bfull[ -]+stack\b/g, 'fullstack')
+    .replace(/\b(sr|senior|jr|junior|lead|principal|staff|associate|entry|level|i{1,3}|iv|[1-4])\b/g, ' ')
+    .replace(/[^a-z0-9+#]+/g, ' ').trim()
+    .replace(/\b(?:sde|software (?:dev(?:elopment)? engineer|developer))\b/g, 'software engineer')
+    .replace(/\b(backend|frontend|fullstack) (?:developer|engineer)\b/g, '$1 software engineer');
+}
+
+function openingDate(today: WorkdayJob[], week: WorkdayJob[], titles: readonly string[]): WorkdayRecency {
+  if (!today.length) return week.length ? '7d' : 'today';
+  const phrases = titles.map(rolePhrase).filter(t => t && !genericRole.test(t));
+  const relevant = (job: WorkdayJob) => {
+    const alignment = job.fit?.role_alignment;
+    if (job.score_basis === 'title_only' || job.fit?.eligibility === 'ineligible' ||
+        job.fit?.eligibility === 'not_scored' || alignment?.cross_domain || alignment?.tier === 'unrelated') return false;
+    const band = fitBandOf(job).key;
+    if (band !== 'possible' && band !== 'good' && band !== 'strong') return false;
+    if (!phrases.length) return alignment?.tier === 'exact_specialty' || alignment?.tier === 'same_family';
+    const title = ' ' + rolePhrase(jobTitleOf(job)) + ' ';
+    return phrases.some(phrase => title.includes(' ' + phrase + ' '));
+  };
+  return !today.some(relevant) && week.some(relevant) ? '7d' : 'today';
 }
 
 export interface ForYouFilters {
   recency: WorkdayRecency;
+  /** Titles used to build this board, supplied while choosing the initial date. */
+  preferredTitles?: readonly string[];
   search: string;
   seniorityLevels: SeniorityLevel[];
   /** Estimates count as unknown. Include them by default. */
@@ -164,9 +191,13 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
     Record<WorkdayRecency, number>;
   const leveled = eligible.filter((job) => atLevel(job));
   let current = show([]);
+  let today: WorkdayJob[] = [];
+  let week: WorkdayJob[] = [];
   for (const option of RECENCY_OPTIONS) {
     const result = show(leveled.filter((job) => inRecencyWindow(job, option.maxDays, option.minDays)));
     recencyCounts[option.key] = result.shown.length;
+    if (option.key === 'today') today = result.shown;
+    if (option.key === '7d') week = result.shown;
     if (option.key === recencyWindow.key) current = result;
   }
 
@@ -228,6 +259,7 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
     repostsFolded: current.repostsFolded,
     repostCounts: current.repostCounts,
     recencyCounts,
+    initialRecency: openingDate(today, week, filters.preferredTitles ?? []),
     levelCounts,
     /** Weaker matches in this window: folded away now, or shown because the
      *  user asked. Drives "N weaker matches hidden. Show them". */
