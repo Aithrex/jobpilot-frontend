@@ -13,6 +13,11 @@ import {
 import { isFitScored, isWeakerFit } from '@/components/job-search/fitBands';
 import { isHiddenJob } from '@/lib/hiddenJobs';
 
+/** Apply once, after the board has settled and all visibility filters have run. */
+export function initialRecency(counts: Record<WorkdayRecency, number>): WorkdayRecency {
+  return counts.today === 0 && counts['7d'] > 0 ? '7d' : 'today';
+}
+
 export interface ForYouFilters {
   recency: WorkdayRecency;
   search: string;

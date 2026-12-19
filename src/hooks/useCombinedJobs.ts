@@ -409,6 +409,19 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
           stagedRef.current = null;
           setPendingNewIds([]);
         } else {
+          // Stage new IDs, but keep each existing job and its score explanation
+          // together when a resume or the scorer changes in the background.
+          setSources((prev) => {
+            const updated = { ...prev };
+            for (const key of ['workday', 'careers', 'mncs'] as const) {
+              const byId = new Map(next[key].map((job) => [job.job_id, job]));
+              updated[key] = prev[key].map((job) => {
+                const candidate = byId.get(job.job_id);
+                return candidate && candidate.apply_link === job.apply_link ? candidate : job;
+              });
+            }
+            return updated;
+          });
           setPendingNewIds(fresh);
         }
       }

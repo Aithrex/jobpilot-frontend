@@ -67,6 +67,18 @@ describe('a background refresh', () => {
     expect(result.current.pendingNewCount).toBe(0);
   });
 
+  it('updates existing scores and evidence even while new jobs are waiting', async () => {
+    const { result } = await opened();
+    const next = board(['w1', 'w8']);
+    const updated = { match_score: 83, fit: { score_version: 'fit-v2.14' }, matched_skills: ['node.js'] };
+    Object.assign(next.data.sources.workday.jobs[0], updated);
+    api.getBoardSnapshot.mockResolvedValueOnce(next);
+    await act(async () => { await result.current.run(false, {}, 'interval'); });
+    expect(result.current.pendingNewCount).toBe(1);
+    expect(ids(result.current.jobs)).toEqual(['c1', 'm1', 'w1']);
+    expect(result.current.jobs.find(j => j.job_id === 'w1')).toMatchObject(updated);
+  });
+
   it('takes a refresh with nothing new quietly', async () => {
     const { result } = await opened();
     api.getBoardSnapshot.mockResolvedValueOnce(board(['w1']));
