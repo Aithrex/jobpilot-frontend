@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -6,6 +6,7 @@ import GmailSuggestions, {
   explainMatch,
   explainReason,
   gmailReviewRetry,
+  useGmailSuggestions,
   type GmailSuggestion,
 } from '@/components/resume/GmailSuggestions';
 import GmailIntegrationCard from '@/components/resume/GmailIntegration';
@@ -443,5 +444,85 @@ describe('why an email is read the way it is, in plain words', () => {
     ).toEqual(['The email gives a job number your tracker does not have, so check it is this application.']);
     expect(explainMatch('Company identified in application content; Exact role title in email')).toEqual([]);
     expect(explainMatch('Two roles at this company')).toEqual(['Two roles at this company']);
+  });
+});
+
+describe('large Gmail queues', () => {
+  function item(id: number, outcome: string | null = 'applied'): GmailSuggestion {
+    return {
+      suggestion_id: String(id), record_id: 'app-' + id, title: 'Role ' + id,
+      current_status: 'draft', suggested_status: outcome, confidence: 0.8,
+      subject: 'Message ' + id, applied: false, dismissed: false,
+    };
+  }
+  const props = { busyId: null, onApply: vi.fn(), onDismiss: vi.fn() };
+
+  test('counts a full inbox without rendering hundreds of cards', () => {
+    const rows = Array.from({ length: 702 }, (_, i) => ({
+      ...item(i), requires_application_match: i < 223,
+    }));
+    render(<GmailSuggestions {...props} suggestions={rows} />);
+    expect(screen.getByRole('button', { name: 'All 702' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'No match 223' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Applied 479' })).toBeInTheDocument();
+    expect(screen.getByText('Message 223')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Ignore this email' })).toHaveLength(5);
+  });
+
+  test('a delayed refresh cannot restore an update already applied', async () => {
+    const rows = [item(1), item(2)];
+    let finish!: (response: { data: { suggestions: GmailSuggestion[] } }) => void;
+    vi.mocked(apiService.listGmailSuggestions)
+      .mockResolvedValueOnce({ data: { suggestions: rows } })
+      .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const { result } = renderHook(() => useGmailSuggestions(true));
+    await waitFor(() => expect(result.current.suggestions).toHaveLength(2));
+    await act(async () => {
+      const read = result.current.reload();
+      await result.current.apply('1');
+      finish({ data: { suggestions: rows } });
+      await read;
+    });
+    expect(result.current.suggestions).toEqual([rows[1]]);
+  });
+
+  test('shows five actionable updates first, filters, pages, and clamps after removal', () => {
+    const missing = { ...item(0, 'offer'), record_id: null, requires_application_match: true };
+    const offers = Array.from({ length: 6 }, (_, i) => item(i + 1, 'offer'));
+    const rows = [missing, item(7, null), ...offers, item(8, 'interviewing'), item(9, 'rejected'), item(10)];
+    const { rerender } = render(<GmailSuggestions {...props} suggestions={rows} />);
+    expect(screen.getAllByRole('button', { name: 'Update status' })).toHaveLength(5);
+    expect(screen.queryByText('Message 0')).not.toBeInTheDocument();
+    expect(screen.queryByText('Message 7')).not.toBeInTheDocument();
+    for (const [label, id] of [['Applied', 10], ['Interviewing', 8], ['Rejected', 9], ['No match', 0]]) {
+      fireEvent.click(screen.getByRole('button', { name: label + ' 1' }));
+      expect(screen.getByText('Message ' + id)).toBeInTheDocument();
+    }
+    expect(screen.queryByRole('button', { name: 'Update status' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Offer 6' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next emails' }));
+    expect(screen.getByText('Message 6')).toBeInTheDocument();
+    rerender(<GmailSuggestions {...props} suggestions={rows.filter(row => row.suggestion_id !== '6')} />);
+    expect(screen.getByText('Message 1')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Offer 5' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'All 10' }));
+    expect(screen.getByRole('button', { name: 'Previous emails' })).toBeDisabled();
+  });
+
+  test('preserves valid choices across filters and lets users reset a completed filter', () => {
+    const rows = [item(0, null), ...Array.from({ length: 6 }, (_, i) => item(i + 1))];
+    const { rerender } = render(<GmailSuggestions {...props} suggestions={rows} />);
+    const filter = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    filter('Unclear 1');
+    fireEvent.change(screen.getByLabelText('Choose application'), { target: { value: 'app-0' } });
+    fireEvent.change(screen.getByLabelText('Choose outcome'), { target: { value: 'offer' } });
+    filter('All 7');
+    filter('Unclear 1');
+    expect(screen.getByRole('button', { name: 'Update status' })).toBeEnabled();
+    rerender(<GmailSuggestions {...props} suggestions={[{ ...item(0, null), record_id: 'new' }, ...rows.slice(1)]} />);
+    expect(screen.getByRole('button', { name: 'Update status' })).toBeDisabled();
+    rerender(<GmailSuggestions {...props} suggestions={rows.slice(1)} />);
+    filter('Show all emails');
+    expect(screen.getByText('Message 1')).toBeInTheDocument();
   });
 });

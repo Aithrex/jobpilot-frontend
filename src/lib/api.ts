@@ -3752,7 +3752,7 @@ class ApiService {
       // Longer than the default: this list is checked against every tracked
       // application, and the default cut a slow answer off as an error.
       const response = await this.request<Page>(
-        `/resume/gmail/suggestions?offset=${offset}${includeResolved ? '&include_resolved=true' : ''}`,
+        `/resume/gmail/suggestions?offset=${offset}&page_size=1000${includeResolved ? '&include_resolved=true' : ''}`,
         {},
         30000,
       );

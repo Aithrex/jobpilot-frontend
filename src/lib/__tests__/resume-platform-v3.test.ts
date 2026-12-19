@@ -51,6 +51,7 @@ describe('Gmail outcome review transport', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     const urls = fetchMock.mock.calls.map(([url]) => new URL(String(url), 'https://example.com'));
     expect(urls.map((url) => url.searchParams.get('offset'))).toEqual(['0', '100']);
+    expect(urls.every((url) => url.searchParams.get('page_size') === '1000')).toBe(true);
     expect(urls.every((url) => url.searchParams.get('include_resolved') === 'true')).toBe(true);
   });
 
