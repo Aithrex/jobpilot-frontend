@@ -179,3 +179,15 @@ describe('initial date based on visible resume and role matches', () => {
     expect(decide([row('older', { days_ago: 3 })])).toBe('7d');
   });
 });
+
+test('distinct eligible application links stay visible while tracking variants fold', () => {
+  const fit = { score_version: 'fit-v2.14', eligibility: 'eligible' } as const;
+  const original = row('first', { fit });
+  const sibling = row('other', { fit, possible_duplicate_of: 'first' });
+  const copy = row('copy', { fit, possible_duplicate_of: 'first',
+    apply_link: original.apply_link + '?utm_source=example' });
+  const result = selectForYouJobs([original, sibling, copy], filters({ collapseReposts: true }));
+  expect(result.visibleJobs.map(j => j.job_id).sort()).toEqual(['first', 'other']);
+  expect(result.repostsFolded).toBe(1);
+  expect(result.recencyCounts.today).toBe(2);
+});

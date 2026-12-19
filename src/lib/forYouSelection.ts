@@ -1,6 +1,7 @@
 import { inPlace, type PlaceSelection } from '@/lib/places';
 import type { CompanyType, WorkdayJob, WorkdayRecency } from '@/types/jobs';
 import {
+  applyUrlKey,
   inRecencyWindow,
   jobTitleOf,
   isAppliedPipelineStatus,
@@ -167,9 +168,20 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
   const foldReposts = (rows: WorkdayJob[]) => {
     const repostCounts = new Map<string, number>();
     if (!collapseReposts || !rows.some(isFoldedRepost)) return { shown: rows, repostCounts };
-    const present = new Set(rows.map((job) => job.job_id));
-    const shown = rows.filter(({ possible_duplicate_of: parent }) => {
-      if (!parent || !present.has(parent)) return true;
+    const present = new Map(rows.map(job => [job.job_id, job]));
+    const shown = rows.filter(job => {
+      const parent = job.possible_duplicate_of;
+      if (!parent) return true;
+      const original = present.get(parent);
+      if (!original) return true;
+      // Employer, city and title can be identical across separate requisitions.
+      // Keep a confirmed match with its own application destination.
+      if (job.fit?.eligibility === 'eligible' && job.score_basis !== 'title_only' &&
+          isFitScored(job) && !isWeakerFit(job)) {
+        const link = applyUrlKey(job.apply_link);
+        const other = applyUrlKey(original.apply_link);
+        if (link && other && link !== other) return true;
+      }
       repostCounts.set(parent, (repostCounts.get(parent) ?? 0) + 1);
       return false;
     });
