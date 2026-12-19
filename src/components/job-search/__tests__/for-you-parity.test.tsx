@@ -12,7 +12,7 @@ import { JobsRefineBar } from '@/components/job-search/JobsRefineBar';
 import { TopMatchesPanel } from '@/app-shell/pages/today/TopMatchesPanel';
 import { useJobSearch } from '@/hooks/useJobSearch';
 import { JOB_FEED_PAGE_SIZE, toJob } from '@/lib/careerJobs';
-import type { WorkdayJob } from '@/types/jobs';
+import type { CareerPortalSeniority, WorkdayJob } from '@/types/jobs';
 
 const state = vi.hoisted(() => ({ jobs: [] as WorkdayJob[], saved: [] as unknown[] }));
 const view = vi.hoisted(() => ({ levels: ['entry', 'mid'], source: 'preference', years: 3, preference: 'Junior' }));
@@ -103,7 +103,7 @@ test('pagination distinguishes the visible page from the total matching populati
 });
 
 test('experience totals visibly include unspecified levels without dropping or reordering roles', async () => {
-  const cohort = (level: string, count: number) => Array.from({ length: count }, (_, index) =>
+  const cohort = (level: CareerPortalSeniority, count: number) => Array.from({ length: count }, (_, index) =>
     row(`${level}-${index}`, { seniority: level, days_ago: index === 0 ? 0 : 2 }));
   const selected = [...cohort('entry', 44), ...cohort('mid', 103), ...cohort('unknown', 60)];
   state.jobs = [...selected, ...cohort('senior', 7), row('older', { days_ago: 5 })];

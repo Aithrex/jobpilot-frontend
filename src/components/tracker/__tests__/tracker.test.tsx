@@ -108,6 +108,11 @@ async function showAll(user: ReturnType<typeof userEvent.setup>) {
   await user.click(viewTab('Applications'));
 }
 
+async function showJourney(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole('tab', { name: 'Insights' }));
+  return within(await screen.findByRole('region', { name: 'How your search is going' }));
+}
+
 async function pickDatePreset(user: ReturnType<typeof userEvent.setup>, label: string) {
   await user.click(screen.getByRole('button', { name: 'Filter by applied date' }));
   await user.click(await screen.findByRole('radio', { name: label }));
@@ -188,20 +193,18 @@ describe('views', () => {
     });
     const user = userEvent.setup();
     renderTracker();
-    const summary = await screen.findByRole('region', { name: 'How your search is going' });
-
-    await user.click(within(summary).getByRole('button', { name: /^Interview/ }));
+    await user.click((await showJourney(user)).getByRole('button', { name: /^Interview/ }));
     expect(viewTab('Applications')).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('Interview Role')).toBeInTheDocument();
     expect(screen.queryByText('Waiting Role')).not.toBeInTheDocument();
 
     // Another number replaces the filter instead of stacking on it.
-    await user.click(within(summary).getByRole('button', { name: /waiting/ }));
+    await user.click((await showJourney(user)).getByRole('button', { name: /waiting/ }));
     expect(screen.getByText('Waiting Role')).toBeInTheDocument();
     expect(screen.queryByText('Interview Role')).not.toBeInTheDocument();
 
     // Heard back shows the ones that answered, a no included.
-    await user.click(within(summary).getByRole('button', { name: /^Heard back/ }));
+    await user.click((await showJourney(user)).getByRole('button', { name: /^Heard back/ }));
     expect(screen.getByText('Interview Role')).toBeInTheDocument();
     expect(screen.queryByText('Waiting Role')).not.toBeInTheDocument();
   });
@@ -656,16 +659,20 @@ describe('header and detail pane', () => {
       },
     });
     renderTracker();
-    const summary = await screen.findByRole('region', { name: 'How your search is going' });
+    await screen.findByRole('group', { name: 'Current stage' });
+    expect(screen.queryByRole('region', { name: 'How your search is going' })).not.toBeInTheDocument();
+    await showJourney(userEvent.setup());
+    const summary = screen.getByRole('region', { name: 'How your search is going' });
     const step = (name: RegExp) => within(summary).getByRole('button', { name });
 
     // One sent this week, against the default goal of ten.
-    expect(within(summary).getByText('sent this week')).toBeInTheDocument();
+    expect(within(summary).getByText('last 7 days')).toBeInTheDocument();
     expect(summary).toHaveTextContent('1 / 10');
     expect(step(/^Show the applications from the last 7 days/)).toBeInTheDocument();
     // Three were sent (a saved job was not); two answered, and a no counts.
     await waitFor(() => expect(step(/^Applied/)).toHaveTextContent('3'));
     expect(step(/^Heard back/)).toHaveTextContent('2');
+    expect(screen.getByText(/Reply dates are missing/)).toBeInTheDocument();
     expect(step(/^Heard back/)).toHaveTextContent('67% of applied');
     // One of the two that answered reached an interview.
     expect(step(/^Interview/)).toHaveTextContent('1');
@@ -752,5 +759,71 @@ describe('header and detail pane', () => {
     expect(line).toHaveTextContent('Move from Applied to Interviewing');
     // A bare percentage answered nothing a reader asked ("sure of what?").
     expect(line).not.toHaveTextContent('%');
+  });
+});
+
+
+describe('current stage shortcuts and scoped actions', () => {
+  test('one tap opens a current stage and preserves search across stage changes', async () => {
+    setViewport('phone');
+    listTailoringRecords.mockResolvedValue({ data: { records: [
+      record('a', 'Platform engineer', TODAY),
+      record('b', 'Platform analyst', TODAY, 'interview'),
+      record('c', 'Designer', TODAY, 'offer'),
+      record('d', 'Platform lead', YESTERDAY, 'rejected'),
+      record('e', 'Old rejection', LONG_AGO, 'rejected'),
+      record('f', 'Withdrawn', TODAY, 'withdrawn'),
+    ] } });
+    const user = userEvent.setup();
+    renderTracker();
+    const stages = within(await screen.findByRole('group', { name: 'Current stage' }));
+    expect(stages.getByRole('button', { name: 'Applied 1' })).toBeInTheDocument();
+    expect(stages.getByRole('button', { name: 'Offer 1' })).toBeInTheDocument();
+    await user.click(stages.getByRole('button', { name: 'Rejected 2' }));
+    expect(viewTab('Applications')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText('Platform lead')).toBeInTheDocument();
+    expect(screen.queryByText('Withdrawn')).not.toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: 'Search applications' }), 'platform');
+    expect(stages.getByRole('button', { name: 'Rejected 1' })).toHaveAttribute('aria-pressed', 'true');
+    expect(stages.getByRole('button', { name: 'Offer 0' })).toBeInTheDocument();
+    await user.click(stages.getByRole('button', { name: 'Interviewing 1' }));
+    expect(screen.getByText('Platform analyst')).toBeInTheDocument();
+    expect(screen.queryByText('Platform lead')).not.toBeInTheDocument();
+    await user.click(stages.getByRole('button', { name: 'Interviewing 1' }));
+    expect(screen.getByText('Platform engineer')).toBeInTheDocument();
+    expect(screen.getByText('Platform lead')).toBeInTheDocument();
+  });
+
+  test('milestone rows include a later rejection and exclude never-sent drafts', async () => {
+    listTailoringRecords.mockResolvedValue({ data: { records: [
+      record('a', 'Still interviewing', TODAY, 'interviewing'),
+      record('b', 'Rejected after interview', LONG_AGO, 'rejected', { stage_dates: { interviewing: inDays(-5) } }),
+      record('c', 'Draft role', null, 'draft'),
+    ] } });
+    const user = userEvent.setup();
+    renderTracker();
+    await user.click((await showJourney(user)).getByRole('button', { name: /^Interview/ }));
+    expect(screen.getByText('Still interviewing')).toBeInTheDocument();
+    expect(screen.getByText('Rejected after interview')).toBeInTheDocument();
+    await user.click((await showJourney(user)).getByRole('button', { name: /^Applied/ }));
+    expect(viewTab('Applications')).toHaveAccessibleName('Applications 2');
+    expect(screen.queryByText('Draft role')).not.toBeInTheDocument();
+  });
+
+  test('closing old follow-ups only affects the rows counted by the action', async () => {
+    listTailoringRecords.mockResolvedValue({ data: { records: [
+      record('a', 'Visible one', LONG_AGO),
+      record('b', 'Visible two', LONG_AGO),
+      record('c', 'Hidden by search', LONG_AGO),
+      record('d', 'Visible reminder', LONG_AGO, 'applied', { next_action_date: inDays(-1) }),
+    ] } });
+    const user = userEvent.setup();
+    renderTracker();
+    await user.type(await screen.findByRole('textbox', { name: 'Search applications' }), 'Visible');
+    await user.click(screen.getByRole('button', { name: 'Mark 2 as no response' }));
+    expect(screen.getByText('Mark 2 applications as no response?')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Mark as no response' }));
+    await waitFor(() => expect(updateApplication).toHaveBeenCalledTimes(2));
+    expect(updateApplication.mock.calls.map(([id]) => id).sort()).toEqual(['a', 'b']);
   });
 });

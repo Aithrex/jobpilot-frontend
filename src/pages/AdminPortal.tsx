@@ -1,9 +1,9 @@
-import { useState, useEffect, useCallback, useMemo, FormEvent } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef, FormEvent } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { DURATION, EASE_DECELERATE, indicatorSpring } from '@/lib/motion';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
-import { apiService, type AdminUserOverride } from '@/lib/api';
+import { apiService, type AdminPipeline, type AdminUserOverride } from '@/lib/api';
 import { useNavigate } from 'react-router-dom';
 import { FeedbackPanel } from './admin/FeedbackPanel';
 import { QuotasPanel } from './admin/QuotasPanel';
@@ -21,58 +21,13 @@ type Tab =
   | 'techfeed';
 
 // ─── Types ────────────────────────────────────────────────────────────────
-interface AdminStats {
-  total_users: number;
-  users_7d: number;
-  users_30d: number;
-  total_parsed_resumes: number;
-  total_base_resumes: number;
-  legacy_generated_resumes: number;
-  total_tailoring_sessions: number;
-  tailoring_7d: number;
-  tailoring_30d: number;
-  total_versions: number;
-  cached_pdf_files: number;
-  cached_docx_files: number;
-  total_applications: number;
-  applications_by_status: Record<string, number>;
-  total_interview_prep_packs: number;
-}
-interface AdminUser {
-  id: string;
-  email: string;
-  name: string | null;
-  role: string | null;
-  sector: string | null;
-  created_at: string | null;
-  last_login: string | null;
-  last_login_ip: string | null;
-  login_attempts: number;
-  base_resumes: number;
-  generated_resumes: number;
-  tailoring_sessions: number;
-  has_parsed_resume: boolean;
-}
-interface UserDetail {
-  user: AdminUser & { fingerprint_hash: string | null; session_id: string | null };
-  parsed_resume: any;
-  base_resumes: any[];
-  generated_resumes: any[];
-  tailoring_records: any[];
-}
+type AdminStats = NonNullable<Awaited<ReturnType<typeof apiService.getAdminStats>>['data']>;
+type AdminUser = NonNullable<Awaited<ReturnType<typeof apiService.getAdminUsers>>['data']>['users'][number];
+type UserDetail = NonNullable<Awaited<ReturnType<typeof apiService.getAdminUserDetail>>['data']>;
 interface Activity {
   type: string; email: string; name?: string; detail?: string;
   company?: string; ats_score?: number; timestamp: string;
 }
-interface AdminApplication {
-  record_id: string; user_email: string;
-  job_title?: string; company?: string; ats_overall?: number;
-  status?: string; applied_at?: string | null;
-  next_action_date?: string | null; next_action_note?: string;
-  recruiter_name?: string; recruiter_email?: string; recruiter_company?: string;
-  job_url?: string; created_at?: string; updated_at?: string;
-}
-
 // ─── Helpers ──────────────────────────────────────────────────────────────
 
 // Defensive ISO parser. Backend now emits UTC-tagged ISO ("...Z"), but legacy
@@ -378,6 +333,7 @@ function PipelineBar({ counts }: { counts: Record<string, number> }) {
 
 function ActivityRow({ a }: { a: Activity }) {
   const meta: Record<string, { label: string; icon: string; tint: string }> = {
+    tracker:      { label: 'updated an application', icon: '✓', tint: 'bg-info/10 text-info ring-info/20' },
     registration: { label: 'joined',            icon: '✦',  tint: 'bg-success/10 text-success ring-success/20' },
     login:        { label: 'signed in',         icon: '→',  tint: 'bg-info/10 text-info ring-info/20' },
     upload:       { label: 'uploaded a resume', icon: '↑',  tint: 'bg-warning/10 text-warning ring-warning/20' },
@@ -428,6 +384,7 @@ function presenceFor(iso?: string | null): { dot: string; ring: string; label: s
 }
 
 const ACTIVITY_LABEL: Record<string, string> = {
+  tracker:      'updated an application',
   registration: 'created their account',
   login:        'opened the app',
   upload:       'uploaded a resume',
@@ -469,7 +426,7 @@ function RecentlyActiveUsers({
           email: u.email,
           name: u.name,
           lastSeen: u.last_login,
-          lastAction: existing?.lastAction || 'opened the app',
+          lastAction: 'opened the app',
         });
       } else if (existing && !existing.name && u.name) {
         existing.name = u.name;
@@ -620,74 +577,6 @@ function HBar({ label, value, max, color = 'indigo', sub }: {
           className={`absolute inset-y-0 left-0 rounded-full ${fill[color]}`}
         />
       </div>
-    </div>
-  );
-}
-
-// Vertical mini-bar chart (e.g., ATS bucket distribution).
-function MiniBars({ buckets, color = 'indigo' }: {
-  buckets: { label: string; value: number }[];
-  color?: 'indigo' | 'emerald' | 'violet' | 'cyan';
-}) {
-  const max = Math.max(1, ...buckets.map(b => b.value));
-  const fill: Record<string, string> = {
-    indigo:  'bg-primary',
-    emerald: 'bg-signal',
-    violet:  'bg-primary',
-    cyan:    'bg-info',
-  };
-  return (
-    <div className="flex items-end gap-2 h-28 px-1">
-      {buckets.map((b, i) => {
-        const h = (b.value / max) * 100;
-        return (
-          <div key={i} className="flex-1 flex flex-col items-center gap-1.5 min-w-0">
-            <span className="text-caption-sm tabular-nums text-muted-foreground font-semibold">{b.value || ''}</span>
-            <div className="w-full bg-muted/40 rounded-md overflow-hidden flex items-end" style={{ height: '70%' }}>
-              <motion.div
-                initial={{ height: 0 }} animate={{ height: `${h}%` }}
-                transition={{ duration: DURATION.slow, ease: EASE_DECELERATE, delay: Math.min(i, 6) * 0.03 }}
-                className={`w-full ${fill[color]} rounded-md`}
-              />
-            </div>
-            <span className="text-caption-sm text-muted-foreground truncate w-full text-center">{b.label}</span>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-// Conversion funnel - vertical stages with a contracting bar.
-function Funnel({ stages }: { stages: { label: string; value: number; color?: string }[] }) {
-  const max = Math.max(1, ...stages.map(s => s.value));
-  return (
-    <div className="space-y-2.5">
-      {stages.map((s, i) => {
-        const pct = (s.value / max) * 100;
-        const conv = i > 0 ? (stages[i - 1].value > 0 ? (s.value / stages[i - 1].value) * 100 : 0) : 100;
-        return (
-          <div key={s.label}>
-            <div className="flex items-baseline justify-between gap-3 text-caption-sm mb-1">
-              <span className="text-ink-muted font-medium">{s.label}</span>
-              <span className="tabular-nums text-muted-foreground">
-                {i > 0 && <span className="text-muted-foreground">{conv.toFixed(0)}% conv · </span>}
-                <span className="text-foreground font-bold">{s.value}</span>
-              </span>
-            </div>
-            <div className="relative h-7 rounded-lg bg-muted/40 overflow-hidden ring-1 ring-border">
-              <motion.div
-                initial={{ width: 0 }} animate={{ width: `${pct}%` }}
-                transition={{ duration: DURATION.slow, ease: EASE_DECELERATE, delay: Math.min(i, 6) * 0.03 }}
-                className={`absolute inset-y-0 left-0 rounded-lg ${s.color || 'bg-primary/30'}`}
-              />
-              <span className="relative z-10 inline-flex h-full items-center pl-3 text-caption-sm font-semibold text-foreground">
-                {s.label}
-              </span>
-            </div>
-          </div>
-        );
-      })}
     </div>
   );
 }
@@ -968,6 +857,15 @@ export default function AdminPortal() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [selectedUser, setSelectedUser] = useState<UserDetail | null>(null);
   const [loading, setLoading] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [stage, setStage] = useState('all');
+  const detailRequest = useRef(0);
+  const changeTab = (next: Tab) => {
+    detailRequest.current++;
+    setSelectedUser(null);
+    setLoading(false);
+    setTab(next);
+  };
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [userSearch, setUserSearch] = useState('');
@@ -985,14 +883,19 @@ export default function AdminPortal() {
   const fetchUsers = useCallback(async () => {
     setLoading(true);
     const res = await apiService.getAdminUsers();
-    if (res.data?.users) setUsers(res.data.users);
+    if (res.data?.users) {
+      setUsers(res.data.users);
+      setHasMore(res.data.has_more);
+    }
     else if (res.error) setError(res.error);
     setLoading(false);
   }, []);
   const fetchUserDetail = useCallback(async (email: string) => {
     setLoading(true);
+    const request = ++detailRequest.current;
     const res = await apiService.getAdminUserDetail(email);
-    if (res.data?.user) setSelectedUser(res.data as UserDetail);
+    if (request !== detailRequest.current) return;
+    if (res.data?.user) setSelectedUser(res.data);
     else if (res.error) setError(res.error);
     setLoading(false);
   }, []);
@@ -1016,6 +919,7 @@ export default function AdminPortal() {
     setError(''); setRefreshing(true);
     await Promise.all([
       fetchStats(),
+      selectedUser ? fetchUserDetail(selectedUser.user.email) : Promise.resolve(),
       (tab === 'users' || tab === 'overview') ? fetchUsers() : Promise.resolve(),
     ]);
     setRefreshing(false);
@@ -1051,7 +955,7 @@ export default function AdminPortal() {
     users:        { title: 'Users',          subtitle: `${stats?.total_users ?? 0} registered · ${stats?.users_7d ?? 0} this week` },
     quotas:       { title: 'Quotas',         subtitle: 'Daily tailor limits per user. Raise for active job hunts.' },
     feedback:     { title: 'Feedback',       subtitle: 'Notes, bugs and ideas from users.' },
-    gmail:        { title: 'Gmail access',   subtitle: 'People waiting to connect Gmail, and the addresses already added at Google.' },
+    gmail:        { title: 'Gmail access',   subtitle: 'Connection health and automatic tracking.' },
     radar:        { title: 'Radar uploads',  subtitle: 'Job listings sent by browser extensions, and how much of Workday they cover.' },
     techfeed:     { title: 'Tech feed ops', subtitle: 'Coverage, queues, and health. Aggregate counts only.' },
   };
@@ -1059,7 +963,7 @@ export default function AdminPortal() {
   return (
     <div className="min-h-screen bg-background text-foreground flex isolate">
       <Sidebar
-        tab={tab} setTab={setTab} counts={counts}
+        tab={tab} setTab={changeTab} counts={counts}
         user={user}
         onSignOut={() => { logout(); navigate('/app/home'); }}
         onBackToApp={() => navigate('/app/home')}
@@ -1067,7 +971,7 @@ export default function AdminPortal() {
 
       <main className="flex-1 min-w-0 flex flex-col">
         <MobileTopNav
-          tab={tab} setTab={setTab}
+          tab={tab} setTab={changeTab}
           onSignOut={() => { logout(); navigate('/app/home'); }}
           onBackToApp={() => navigate('/app/home')}
         />
@@ -1105,15 +1009,16 @@ export default function AdminPortal() {
             >
               <PageShell>
                 {selectedUser ? (
-                  <UserDetailDrawer detail={selectedUser} onBack={() => setSelectedUser(null)} />
+                  <UserDetailDrawer detail={selectedUser} onBack={() => changeTab('users')} />
                 ) : tab === 'overview' ? (
                   <OverviewPanel
                     stats={stats}
                     users={users}
-                    onSelectUser={(email) => { setTab('users'); fetchUserDetail(email); }}
+                    onViewUsers={() => changeTab('users')}
+                    onSelectUser={(email) => { changeTab('users'); fetchUserDetail(email); }}
                   />
                 ) : tab === 'users' ? (
-                  <UsersPanel users={users} loading={loading} search={userSearch} setSearch={setUserSearch} onSelect={fetchUserDetail} />
+                  <UsersPanel hasMore={hasMore} stage={stage} setStage={setStage} users={users} loading={loading} search={userSearch} setSearch={setUserSearch} onSelect={fetchUserDetail} />
                 ) : tab === 'quotas' ? (
                   <QuotasPanel />
                 ) : tab === 'feedback' ? (
@@ -1136,18 +1041,12 @@ export default function AdminPortal() {
 
 // ─── Overview Panel ───────────────────────────────────────────────────────
 
-function OverviewPanel({ stats, users, onSelectUser }: {
+function OverviewPanel({ stats, users, onSelectUser, onViewUsers }: {
+  onViewUsers: () => void;
   stats: AdminStats | null;
   users: AdminUser[];
   onSelectUser?: (email: string) => void;
 }) {
-  // Per-session datasets (tailoring records, applications, activity feed) were
-  // backed by admin endpoints that no longer exist. Overview now derives its
-  // analytics purely from the rollup `stats` payload and the user list; the
-  // detail widgets degrade gracefully when these arrays are empty.
-  const tailoring: any[] = [];
-  const applications: AdminApplication[] = [];
-  const activities: Activity[] = [];
   if (!stats) {
     return (
       <div className="space-y-6">
@@ -1182,97 +1081,11 @@ function OverviewPanel({ stats, users, onSelectUser }: {
   const usersTrend = trendFrom(stats.users_7d, stats.users_30d);
   const tailoringTrend = trendFrom(stats.tailoring_7d, stats.tailoring_30d);
 
-  // ATS score distribution across all tailoring records - buckets of 20.
-  const atsScores: number[] = tailoring
-    .map(r => r.ats_scores?.overall)
-    .filter((n: any): n is number => typeof n === 'number');
-  const atsBuckets = [
-    { label: '0-39', value: 0 }, { label: '40-59', value: 0 },
-    { label: '60-74', value: 0 }, { label: '75-89', value: 0 }, { label: '90+', value: 0 },
-  ];
-  for (const s of atsScores) {
-    if (s < 40) atsBuckets[0].value++;
-    else if (s < 60) atsBuckets[1].value++;
-    else if (s < 75) atsBuckets[2].value++;
-    else if (s < 90) atsBuckets[3].value++;
-    else atsBuckets[4].value++;
-  }
-  const avgAts = atsScores.length
-    ? Math.round(atsScores.reduce((a, b) => a + b, 0) / atsScores.length)
-    : null;
-
-  // Top companies / roles from tailoring records - useful for spotting demand.
-  const tally = (key: (r: any) => string | undefined) => {
-    const m: Record<string, number> = {};
-    for (const r of tailoring) {
-      const k = (key(r) || '').trim();
-      if (!k || k === 'Not specified') continue;
-      m[k] = (m[k] || 0) + 1;
-    }
-    return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 6);
-  };
-  const topCompanies = tally(r => r.jd_analysis?.company);
-  const topRoles = tally(r => r.jd_analysis?.job_title);
-
-  // Daily tailoring volume - last 14 days, by created_at.
-  const days: { label: string; iso: string; value: number }[] = [];
-  for (let i = 13; i >= 0; i--) {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    d.setDate(d.getDate() - i);
-    days.push({
-      label: d.toLocaleDateString('en-US', { weekday: 'short' }).charAt(0),
-      iso: d.toISOString().slice(0, 10),
-      value: 0,
-    });
-  }
-  for (const r of tailoring) {
-    const d = parseISO(r.created_at);
-    if (!d) continue;
-    const local = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-    const key = local.toISOString().slice(0, 10);
-    const bucket = days.find(x => x.iso === key);
-    if (bucket) bucket.value++;
-  }
-
-  // Conversion funnel - visualizes the journey through the platform.
-  const appliedCount = (applications.length
-    ? applications.filter(a => a.status && a.status !== 'draft').length
-    : Object.entries(stats.applications_by_status || {})
-        .filter(([k]) => k !== 'draft')
-        .reduce((s, [, v]) => s + (v as number), 0));
-  const offers = stats.applications_by_status?.offer || 0;
-  const interviewing = stats.applications_by_status?.interviewing || 0;
-  const funnelStages = [
-    { label: 'Registered', value: stats.total_users },
-    { label: 'Parsed resume', value: stats.total_parsed_resumes },
-    { label: 'Tailored a resume', value: stats.total_tailoring_sessions },
-    { label: 'Applied', value: appliedCount, color: 'bg-primary/40' },
-    { label: 'Interviewing', value: interviewing, color: 'bg-signal/35' },
-    { label: 'Offer', value: offers, color: 'bg-success/35' },
-  ];
-
-  // Activity-this-week per day, from the activities array.
-  const activityDays: { label: string; value: number }[] = [];
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    d.setDate(d.getDate() - i);
-    activityDays.push({
-      label: d.toLocaleDateString('en-US', { weekday: 'narrow' }),
-      value: 0,
-    });
-  }
-  for (const a of activities) {
-    const d = parseISO(a.timestamp);
-    if (!d) continue;
-    const daysAgo = Math.floor((Date.now() - d.getTime()) / 86400000);
-    if (daysAgo < 0 || daysAgo > 6) continue;
-    activityDays[6 - daysAgo].value++;
-  }
-
-  // Storage breakdown for the donut.
-  const storageMax = Math.max(1, stats.total_base_resumes, stats.cached_pdf_files, stats.cached_docx_files, stats.legacy_generated_resumes);
+  const activities: Activity[] = users.flatMap(u => u.pipeline?.last_updated_at ? [{
+    type: 'tracker', timestamp: u.pipeline.last_updated_at, email: u.email, name: u.name ?? undefined,
+    detail: `${u.pipeline.in_progress} in progress · ${u.pipeline.by_status.rejected || 0} rejected`,
+  }] : []).sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp)).slice(0, 20);
+  const storageMax = Math.max(1, stats.total_base_resumes, stats.total_versions, stats.legacy_generated_resumes);
 
   return (
     <div className="space-y-8">
@@ -1287,13 +1100,12 @@ function OverviewPanel({ stats, users, onSelectUser }: {
           />
           <KPICard
             label="Tailoring sessions" value={fmtNum(stats.total_tailoring_sessions)}
-            sub={`+${stats.tailoring_7d} this week · avg ATS score ${avgAts ?? EMPTY_VALUE}`}
+            sub={`+${stats.tailoring_7d} this week · +${stats.tailoring_30d} this month`}
             icon={<Icon.Bolt c="w-4 h-4" />} color="violet" trend={tailoringTrend}
-            sparklineData={days.map(d => d.value)}
           />
           <KPICard
-            label="Applications" value={fmtNum(stats.total_applications)}
-            sub={stats.total_applications > 0 ? `${Math.round(((stats.applications_by_status?.offer || 0) / stats.total_applications) * 100)}% reached offer` : 'Pipeline empty'}
+            label="Applications" value={stats.pipeline ? fmtNum(stats.pipeline.total) : EMPTY_VALUE}
+            sub={stats.pipeline ? `${stats.pipeline.in_progress} in progress · ${stats.pipeline.by_status.rejected ?? 0} rejected` : 'Unavailable'}
             icon={<Icon.Briefcase c="w-4 h-4" />} color="emerald"
           />
           <KPICard
@@ -1304,117 +1116,70 @@ function OverviewPanel({ stats, users, onSelectUser }: {
         </div>
       </div>
 
-      {/* Tailoring velocity + ATS distribution */}
-      <div className="grid grid-cols-1 xl:grid-cols-[1.3fr_1fr] gap-6">
+      <ApplicationPipeline pipeline={stats.pipeline} onViewUsers={onViewUsers} />
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <RecentActivityCard activities={activities} users={users} onSelectUser={onSelectUser} />
         <Card>
-          <SectionHeading
-            title="Tailoring velocity"
-            subtitle={`Sessions per day, last 14 days · total ${days.reduce((s, d) => s + d.value, 0)} · peak ${Math.max(0, ...days.map(d => d.value))}/day`}
-          />
-          {days.some(d => d.value > 0) ? (
-            <MiniBars buckets={days.map(d => ({ label: d.label, value: d.value }))} color="violet" />
-          ) : (
-            <p className="text-xs text-muted-foreground italic py-6 text-center">No tailoring activity in the last 14 days.</p>
-          )}
-        </Card>
-        <Card>
-          <SectionHeading
-            title="ATS score distribution"
-            subtitle={atsScores.length > 0 ? `${atsScores.length} scored sessions · avg ${avgAts}` : 'No ATS scores yet'}
-          />
-          {atsScores.length > 0 ? (
-            <MiniBars buckets={atsBuckets} color="emerald" />
-          ) : (
-            <p className="text-xs text-muted-foreground italic py-6 text-center">Scores appear here once resumes have been tailored and scored.</p>
-          )}
-        </Card>
-      </div>
-
-      {/* Conversion funnel + Top demand */}
-      <div className="grid grid-cols-1 xl:grid-cols-[1.2fr_1fr] gap-6">
-        <Card>
-          <SectionHeading
-            title="Conversion funnel"
-            subtitle="From signup → tailoring → application → interview → offer."
-          />
-          <Funnel stages={funnelStages} />
-        </Card>
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-6">
-          <Card>
-            <SectionHeading title="Top roles" subtitle="By tailoring volume." />
-            {topRoles.length > 0 ? (
-              <div className="space-y-3">
-                {topRoles.map(([label, value]) => (
-                  <HBar key={label} label={label} value={value} max={topRoles[0][1]} color="indigo" />
-                ))}
-              </div>
-            ) : <p className="text-xs text-muted-foreground italic">No role data yet.</p>}
-          </Card>
-          <Card>
-            <SectionHeading title="Top companies" subtitle="By job descriptions tailored for." />
-            {topCompanies.length > 0 ? (
-              <div className="space-y-3">
-                {topCompanies.map(([label, value]) => (
-                  <HBar key={label} label={label} value={value} max={topCompanies[0][1]} color="cyan" />
-                ))}
-              </div>
-            ) : <p className="text-xs text-muted-foreground italic">No company data yet.</p>}
-          </Card>
-        </div>
-      </div>
-
-      {/* Secondary KPIs - infra + storage */}
-      <div>
-        <SectionHeading title="Storage & versioning" subtitle="How resume files are cached across the new versioning model." />
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-          <KPICard label="Parsed resumes" value={fmtNum(stats.total_parsed_resumes)} sub="Structured JSON extracts" icon={<Icon.Doc c="w-4 h-4" />} color="emerald" />
-          <KPICard label="Base uploads" value={fmtNum(stats.total_base_resumes)} sub="Original uploads" icon={<Icon.Upload c="w-4 h-4" />} color="amber" />
-          <KPICard label="Cached PDFs" value={fmtNum(stats.cached_pdf_files)} sub={`${fmtNum(stats.cached_docx_files)} DOCX · ${fmtNum(stats.total_versions)} versions`} icon={<Icon.Doc c="w-4 h-4" />} color="cyan" />
-          <KPICard label="Legacy downloads" value={fmtNum(stats.legacy_generated_resumes)} sub="Pre-refactor user_resumes rows" icon={<Icon.Download c="w-4 h-4" />} color="rose" />
-        </div>
-        <Card className="mt-4">
-          <SectionHeading title="Storage utilization" subtitle="Relative scale of each artifact type." />
-          <div className="space-y-3">
+          <SectionHeading title="Resume activity" subtitle="Uploads, parsed files and versions." />
+          <div className="space-y-5">
             <HBar label="Base uploads" value={stats.total_base_resumes} max={storageMax} color="amber" />
-            <HBar label="Cached PDFs (tailored)" value={stats.cached_pdf_files} max={storageMax} color="cyan" />
-            <HBar label="Cached DOCXs (tailored)" value={stats.cached_docx_files} max={storageMax} color="violet" />
-            <HBar label="Versions tracked" value={stats.total_versions} max={storageMax} color="indigo" />
-            <HBar label="Legacy generated rows" value={stats.legacy_generated_resumes} max={storageMax} color="rose" />
+            <HBar label="Parsed resumes" value={stats.total_parsed_resumes} max={storageMax} color="emerald" />
+            <HBar label="Versions tracked" value={stats.total_versions} max={storageMax} />
+            <HBar label="Records with PDFs" value={stats.legacy_generated_resumes} max={storageMax} color="cyan" />
           </div>
         </Card>
-      </div>
-
-      {/* Pipeline + Recently-active two-column. The right column has two
-          tabs (people-first vs event-first) - the people view is the default
-          because it's easier for a non-technical viewer to scan. */}
-      <div className="grid grid-cols-1 xl:grid-cols-[1.2fr_1fr] gap-6">
-        <Card>
-          <SectionHeading
-            title="Application pipeline"
-            subtitle={stats.total_applications > 0 ? `${stats.total_applications} applications across all users` : 'No applications tracked yet'}
-          />
-          {stats.total_applications > 0 ? (
-            <PipelineBar counts={stats.applications_by_status || {}} />
-          ) : (
-            <EmptyHero
-              icon={<Icon.Briefcase c="w-5 h-5" />}
-              title="Pipeline is quiet"
-              subtitle="Applications appear here as users mark status on their tailored resumes."
-            />
-          )}
-          <div className="mt-6">
-            <SectionHeading title="Activity this week" subtitle="Events per day across the platform." />
-            <MiniBars buckets={activityDays} color="indigo" />
-          </div>
-        </Card>
-
-        <RecentActivityCard
-          activities={activities}
-          users={users}
-          onSelectUser={onSelectUser}
-        />
       </div>
     </div>
+  );
+}
+
+function ApplicationPipeline({ pipeline, onViewUsers }: {
+  pipeline?: AdminPipeline | null;
+  onViewUsers?: () => void;
+}) {
+  return (
+    <section aria-label="Application pipeline">
+      <Card>
+        <SectionHeading title="Application pipeline"
+          subtitle="In progress includes applied and interviewing. Saved jobs and drafts are excluded." />
+        {!pipeline ? (
+          <p role="status" className="text-sm text-muted-foreground">Application counts are unavailable.</p>
+        ) : pipeline.total === 0 ? (
+          <p className="text-sm text-muted-foreground">No applications tracked yet.</p>
+        ) : (
+          <div className="space-y-5">
+            <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              {[
+                ['Applications', pipeline.total, 'text-foreground'],
+                ['In progress', pipeline.in_progress, 'text-primary'],
+                ['Rejected', pipeline.by_status.rejected ?? 0, 'text-destructive'],
+                ['Offers', pipeline.by_status.offer ?? 0, 'text-success'],
+              ].map(([label, value, color]) => (
+                <div className="rounded-xl bg-muted/40 px-4 py-3" key={label}>
+                  <dt className="text-xs text-muted-foreground">{label}</dt>
+                  <dd className={`mt-1 text-2xl font-semibold tabular-nums ${color}`}>{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <PipelineBar counts={pipeline.by_status} />
+            <div className="border-t border-border pt-4">
+              <p className="text-xs text-muted-foreground mb-3">Milestones include applications that later changed stage.</p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <HBar label="Reached interview" value={pipeline.reached_interview} max={pipeline.total} color="cyan" />
+                <HBar label="Reached offer" value={pipeline.reached_offer} max={pipeline.total} color="emerald" />
+              </div>
+            </div>
+            {pipeline.last_updated_at && <TimeStamp iso={pipeline.last_updated_at} prefix="Last tracker update" />}
+          </div>
+        )}
+        {onViewUsers && (
+          <button type="button" onClick={onViewUsers}
+            className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+            View applications by user <Icon.Chevron c="h-4 w-4" />
+          </button>
+        )}
+      </Card>
+    </section>
   );
 }
 
@@ -1436,7 +1201,7 @@ function RecentActivityCard({
             {view === 'people' ? 'Who used the app most recently' : 'Recent activity'}
           </h3>
           <p className="text-caption-sm text-muted-foreground mt-0.5">
-            {view === 'people' ? 'People sorted by their last visit' : 'Last 30 days · every event'}
+            {view === 'people' ? 'People sorted by their last visit' : 'Latest tracker update per account'}
           </p>
         </div>
         {/* Segmented toggle - clearly labelled so the viewer knows what
@@ -1460,7 +1225,7 @@ function RecentActivityCard({
               view === 'events' ? 'bg-card text-foreground shadow-soft' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            Events
+            Tracker
           </button>
         </div>
       </div>
@@ -1470,7 +1235,7 @@ function RecentActivityCard({
           <RecentlyActiveUsers users={users} activities={activities} onSelect={onSelectUser} />
         ) : activities.length === 0 ? (
           <div className="py-14">
-            <EmptyHero icon={<Icon.Sparkle c="w-5 h-5" />} title="No recent activity" />
+            <EmptyHero icon={<Icon.Sparkle c="w-5 h-5" />} title="No tracker updates available" />
           </div>
         ) : (
           <div className="divide-y divide-border">
@@ -1483,7 +1248,7 @@ function RecentActivityCard({
       <div className="border-t border-border px-4 sm:px-5 py-2.5 text-caption-sm text-muted-foreground flex items-center justify-between">
         <span>
           {view === 'people'
-            ? 'Click a person to see everything they have done'
+            ? 'Select an account to see application outcomes'
             : `${activities.length} event${activities.length === 1 ? '' : 's'}`}
         </span>
         {view === 'people' && (
@@ -1500,19 +1265,37 @@ function RecentActivityCard({
 
 // ─── Users Panel ──────────────────────────────────────────────────────────
 
-function UsersPanel({ users, loading, search, setSearch, onSelect }: {
+function UsersPanel({ users, loading, search, setSearch, stage, setStage, hasMore, onSelect }: {
   users: AdminUser[]; loading: boolean; search: string; setSearch: (v: string) => void;
+  stage: string; setStage: (v: string) => void; hasMore: boolean;
   onSelect: (email: string) => void;
 }) {
+  const [remote, setRemote] = useState<{ query: string; users: AdminUser[]; more: boolean; error?: string }>();
+  const query = hasMore ? search.trim() : '';
+  useEffect(() => {
+    if (!query) return;
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      const res = await apiService.getAdminUsers(query);
+      if (active) setRemote({ query, users: res.data?.users ?? [], more: !!res.data?.has_more, error: res.error });
+    }, 300);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [query, users]);
+
+  const result: { users: AdminUser[]; more: boolean; error?: string } | undefined = query ? remote?.query === query ? remote : undefined : { users, more: hasMore };
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return users;
-    return users.filter(u =>
-      (u.email || '').toLowerCase().includes(q)
-      || (u.name || '').toLowerCase().includes(q)
-      || (u.role || '').toLowerCase().includes(q),
+    const count = (p?: AdminPipeline | null) => {
+      if (!p) return 0;
+      if (stage === 'in_progress') return p.in_progress;
+      return p.by_status[stage as keyof AdminPipeline['by_status']] ?? 0;
+    };
+    const matches = (result?.users ?? []).filter(u =>
+      (query || !q || [u.email, u.name, u.role].some(value => value?.toLowerCase().includes(q)))
+      && (stage === 'all' || count(u.pipeline) > 0),
     );
-  }, [users, search]);
+    return stage === 'all' ? matches : matches.sort((a, b) => count(b.pipeline) - count(a.pipeline));
+  }, [result?.users, query, search, stage]);
 
   const parsedPct = users.length > 0 ? Math.round((users.filter(u => u.has_parsed_resume).length / users.length) * 100) : 0;
 
@@ -1521,7 +1304,7 @@ function UsersPanel({ users, loading, search, setSearch, onSelect }: {
       {/* Summary pills */}
       <div className="flex items-center gap-2 flex-wrap">
         <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-muted/40 border border-border text-xs">
-          <span className="text-muted-foreground">Total</span>
+          <span className="text-muted-foreground">{hasMore ? 'Latest accounts' : 'Total'}</span>
           <span className="font-bold text-foreground tabular-nums">{users.length}</span>
         </div>
         <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-success/10 border border-success/20 text-xs">
@@ -1537,18 +1320,34 @@ function UsersPanel({ users, loading, search, setSearch, onSelect }: {
         </div>
       </div>
 
-      {/* Search */}
-      <div className="flex items-center gap-3">
-        <div className="flex-1"><SearchBox value={search} onChange={setSearch} placeholder="Search by name, email, or role..." /></div>
-        <span className="text-xs text-muted-foreground tabular-nums whitespace-nowrap">{filtered.length} shown</span>
+      <div className="flex items-center gap-3 flex-wrap">
+        <div className="flex-1 min-w-[190px]"><SearchBox value={search} onChange={setSearch} placeholder="Search by name, email, or role..." /></div>
+        <select aria-label="Application stage" value={stage} onChange={e => setStage(e.target.value)}
+          className="min-h-10 rounded-xl border border-input bg-background px-3 text-sm">
+          <option value="all">All users</option>
+          <option value="in_progress">In progress</option>
+          <option value="interviewing">Interviewing</option>
+          <option value="rejected">Rejected</option>
+          <option value="offer">Offers</option>
+          <option value="ghosted">No response</option>
+          <option value="withdrawn">Withdrawn</option>
+        </select>
+        <span aria-live="polite" className="text-xs text-muted-foreground tabular-nums">{filtered.length} shown</span>
       </div>
+      <p className="text-xs text-muted-foreground">
+        In progress includes applied and interviewing. Select a user for all stages.
+        {result?.more && ' Showing the newest 1,000 matches. Search to include older accounts.'}
+        {stage !== 'all' && result?.users.some(u => !u.pipeline) && ' Users with unavailable counts are excluded.'}
+      </p>
 
-      {loading ? <SkeletonRow /> : filtered.length === 0 ? (
-        <EmptyHero icon={<Icon.Users c="w-5 h-5" />} title="No users match your search" />
+      {loading || !result ? <SkeletonRow /> : result.error ? (
+        <p role="alert" className="text-sm text-destructive">{result.error}</p>
+      ) : filtered.length === 0 ? (
+        <EmptyHero icon={<Icon.Users c="w-5 h-5" />} title="No users match these filters" />
       ) : (
         <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
-          <div className="hidden md:grid grid-cols-[1fr_140px_130px_140px_160px_48px] gap-4 px-5 py-3 border-b border-border bg-muted/40 text-caption-sm uppercase tracking-wider text-muted-foreground font-semibold">
-            <span>User</span><span>Role</span><span>Registered</span><span>Last active</span><span>Activity</span><span />
+          <div className="hidden md:grid grid-cols-[minmax(0,1fr)_minmax(300px,1.3fr)_100px_16px] gap-4 px-5 py-3 border-b border-border bg-muted/40 text-caption-sm uppercase tracking-wider text-muted-foreground font-semibold">
+            <span>User</span><span>Application status</span><span>Last login</span><span />
           </div>
           <div className="divide-y divide-border">
             {filtered.map(u => {
@@ -1562,7 +1361,7 @@ function UsersPanel({ users, loading, search, setSearch, onSelect }: {
                   key={u.id}
                   type="button"
                   onClick={() => onSelect(u.email)}
-                  className="group w-full grid grid-cols-[1fr_48px] md:grid-cols-[1fr_140px_130px_140px_160px_48px] gap-4 px-5 py-4 hover:bg-muted focus-visible:bg-muted focus-visible:outline-none transition-colors text-left items-center"
+                  className="group w-full grid grid-cols-[minmax(0,1fr)_16px] md:grid-cols-[minmax(0,1fr)_minmax(300px,1.3fr)_100px_16px] gap-4 px-5 py-4 hover:bg-muted focus-visible:bg-muted focus-visible:outline-none transition-colors text-left items-center"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="relative">
@@ -1572,32 +1371,27 @@ function UsersPanel({ users, loading, search, setSearch, onSelect }: {
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-foreground truncate">{u.name || u.email.split('@')[0]}</p>
                       <p className="text-caption-sm text-muted-foreground truncate font-mono">{u.email}</p>
+                      <p className="text-caption-sm truncate text-muted-foreground">
+                        {u.role && <span>{u.role} · </span>}{u.tailoring_sessions ?? 0} tailored · {u.base_resumes ?? 0} uploads
+                      </p>
                     </div>
                   </div>
-                  <div className="hidden md:flex flex-col gap-0.5">
-                    {u.role ? (
-                      <span className="text-xs text-ink-muted truncate">{u.role}</span>
-                    ) : <span className="text-xs text-muted-foreground">{EMPTY_VALUE}</span>}
-                    {u.sector && <span className="text-caption-sm text-muted-foreground truncate">{u.sector}</span>}
+                  <div className="col-span-2 md:col-span-1">
+                    {u.pipeline ? (
+                      <div className="grid grid-cols-2 min-[380px]:grid-cols-4 gap-1 tabular-nums text-caption-sm text-muted-foreground">
+                        {[
+                          ['Total', u.pipeline.total, 'text-foreground'],
+                          ['In progress', u.pipeline.in_progress, 'text-primary'],
+                          ['Rejected', u.pipeline.by_status.rejected ?? 0, 'text-destructive'],
+                          ['Offers', u.pipeline.by_status.offer ?? 0, 'text-success'],
+                        ].map(([label, value, color]) => (
+                          <span key={label}>{label}<strong className={`block text-sm ${value ? color : ''}`}>{value}</strong></span>
+                        ))}
+                      </div>
+                    ) : <span className="text-xs text-muted-foreground">Counts unavailable</span>}
                   </div>
-                  <span className="hidden md:block text-xs text-muted-foreground whitespace-nowrap" title={fmtAbsolute(u.created_at)}>{fmtDate(u.created_at)}</span>
                   <span className="hidden md:block"><TimeStamp iso={u.last_login} /></span>
-                  <div className="hidden md:flex items-center gap-1.5">
-                    {u.has_parsed_resume && (
-                      <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-success/10 text-success border border-success/20 text-caption-sm font-semibold">✓ Parsed</span>
-                    )}
-                    {u.tailoring_sessions > 0 && (
-                      <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20 text-caption-sm font-semibold tabular-nums">
-                        {u.tailoring_sessions} tailored
-                      </span>
-                    )}
-                    {u.base_resumes > 0 && (
-                      <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-warning/10 text-warning border border-warning/20 text-caption-sm font-semibold tabular-nums">
-                        {u.base_resumes} base
-                      </span>
-                    )}
-                  </div>
-                  <div className="justify-self-end">
+                  <div className="col-start-2 row-start-1 md:col-start-4 justify-self-end">
                     <Icon.Chevron c="w-4 h-4 text-muted-foreground group-hover:text-foreground" />
                   </div>
                 </button>
@@ -1645,7 +1439,7 @@ function UserDetailDrawer({ detail, onBack }: { detail: UserDetail; onBack: () =
     { key: 'overview',  label: 'Overview' },
     { key: 'resume',    label: 'Parsed resume', count: parsed_resume ? 1 : 0 },
     { key: 'files',     label: 'Files', count: base_resumes.length + generated_resumes.length },
-    { key: 'tailoring', label: 'Tailoring', count: tailoring_records.length },
+    { key: 'tailoring', label: 'Recent records', count: tailoring_records.length },
   ];
 
   return (
@@ -1656,7 +1450,7 @@ function UserDetailDrawer({ detail, onBack }: { detail: UserDetail; onBack: () =
           <Icon.Back c="w-3.5 h-3.5" /> Users
         </button>
         <span className="text-muted-foreground">/</span>
-        <span className="text-xs text-ink-muted font-mono">{u.email}</span>
+        <span className="min-w-0 truncate text-xs text-ink-muted font-mono">{u.email}</span>
       </div>
 
       {/* Hero */}
@@ -1669,7 +1463,7 @@ function UserDetailDrawer({ detail, onBack }: { detail: UserDetail; onBack: () =
               {u.role && <span className="text-caption-sm px-2 py-0.5 rounded-full bg-muted/70 border border-border text-muted-foreground">{u.role}</span>}
               {u.sector && <span className="text-caption-sm px-2 py-0.5 rounded-full bg-muted/40 text-muted-foreground">{u.sector}</span>}
             </div>
-            <p className="text-xs text-muted-foreground font-mono mt-1">{u.email}</p>
+            <p className="text-xs text-muted-foreground font-mono mt-1 break-all">{u.email}</p>
             <div className="flex items-center gap-4 mt-3 text-caption-sm text-muted-foreground flex-wrap">
               <span className="inline-flex items-center gap-1.5">
                 <span className="text-muted-foreground">Joined</span>
@@ -1684,15 +1478,15 @@ function UserDetailDrawer({ detail, onBack }: { detail: UserDetail; onBack: () =
             </div>
           </div>
           <div className="hidden md:grid grid-cols-3 gap-3 shrink-0">
-            <MiniStat label="Resumes" value={base_resumes.length} />
-            <MiniStat label="Tailored" value={tailoring_records.length} />
+            <MiniStat label="Resumes" value={u.base_resumes} />
+            <MiniStat label="Tailored" value={u.tailoring_sessions} />
             <MiniStat label="Parsed" value={parsed_resume ? '✓' : EMPTY_VALUE} />
           </div>
         </div>
       </div>
 
       {/* Section tabs */}
-      <div className="flex items-center gap-1 border-b border-border">
+      <div className="flex items-center gap-1 border-b border-border overflow-x-auto whitespace-nowrap">
         {sections.map(s => (
           <button
             key={s.key}
@@ -1725,6 +1519,7 @@ function UserDetailDrawer({ detail, onBack }: { detail: UserDetail; onBack: () =
         >
           {section === 'overview' && (
             <div className="space-y-4">
+              <ApplicationPipeline pipeline={detail.pipeline} />
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
                   <SectionHeading title="Account" />
@@ -1735,13 +1530,13 @@ function UserDetailDrawer({ detail, onBack }: { detail: UserDetail; onBack: () =
                 </div>
                 <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
                   <SectionHeading title="Activity" />
-                  <Info label="Base uploads" value={`${base_resumes.length}`} />
-                  <Info label="Generated / downloads" value={`${generated_resumes.length}`} />
-                  <Info label="Tailoring sessions" value={`${tailoring_records.length}`} />
+                  <Info label="Base uploads" value={String(u.base_resumes)} />
+                  <Info label="Records with PDFs" value={String(u.generated_resumes)} />
+                  <Info label="Tailoring sessions" value={String(u.tailoring_sessions)} />
                   <Info label="Created" value={fmtDate(u.created_at)} />
                 </div>
               </div>
-              <AccessOverrideCard email={u.email} storedPlan={(u as { plan?: string }).plan} />
+              <AccessOverrideCard email={u.email} storedPlan={u.plan} />
             </div>
           )}
 
@@ -1760,10 +1555,11 @@ function UserDetailDrawer({ detail, onBack }: { detail: UserDetail; onBack: () =
 
           {section === 'tailoring' && (
             tailoring_records.length === 0 ? (
-              <EmptyHero icon={<Icon.Bolt c="w-5 h-5" />} title="No tailoring sessions" />
+              <EmptyHero icon={<Icon.Bolt c="w-5 h-5" />} title="No recent records" />
             ) : (
               <div className="space-y-2">
-                {tailoring_records.map((r: any, i: number) => <TailoringRecordCard key={i} r={r} />)}
+                <p className="text-xs text-muted-foreground">Latest 100 tracker and tailoring records. The overview counts all applications.</p>
+                {tailoring_records.map((r, i) => <TailoringRecordCard key={r.record_id ?? i} r={r} />)}
               </div>
             )
           )}
@@ -1965,7 +1761,7 @@ function Info({ label, value, mono = false }: { label: string; value: string; mo
 }
 
 function FileBlock({ title, items, dateKey, onView, onDownload, downloadingKey }: {
-  title: string; items: any[]; dateKey: string;
+  title: string; items: UserDetail['base_resumes']; dateKey: 'generated_at' | 'uploaded_at';
   onView: (k: string, f?: string) => void;
   onDownload: (k: string, f?: string) => void;
   downloadingKey: string | null;
@@ -2017,8 +1813,7 @@ function FileBlock({ title, items, dateKey, onView, onDownload, downloadingKey }
   );
 }
 
-function TailoringRecordCard({ r }: { r: any }) {
-  const s = r._summary || {};
+function TailoringRecordCard({ r }: { r: UserDetail['tailoring_records'][number] }) {
   const ats = r.ats_scores?.overall;
   return (
     <div className="rounded-xl border border-border bg-card px-4 py-3 hover:border-foreground/20 transition-colors">
@@ -2029,29 +1824,9 @@ function TailoringRecordCard({ r }: { r: any }) {
             <p className="text-caption-sm text-muted-foreground">at {r.jd_analysis.company}</p>
           )}
           <div className="flex items-center gap-1.5 mt-2 flex-wrap">
-            {s.version_count > 0 && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary/10 text-primary text-caption-sm font-semibold border border-primary/25">
-                v{s.current_version_number ?? s.version_count}/{s.version_count}
-                {s.current_source && s.current_source !== 'initial' && <span className="font-normal">· {s.current_source}</span>}
-              </span>
-            )}
-            {s.files_cached > 0 && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-success/10 text-success text-caption-sm font-semibold border border-success/25">
-                {s.files_cached} cached
-              </span>
-            )}
-            {s.application_status && <StatusPill status={s.application_status} size="sm" />}
-            {s.interview_prep_ready && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-info/10 text-info text-caption-sm font-semibold border border-info/25">✓ Prep</span>
-            )}
+            {r.application?.status && <StatusPill status={r.application.status === 'interview' ? 'interviewing' : r.application.status} size="sm" />}
           </div>
-          {r.base_resume_filename && <p className="text-caption-sm text-muted-foreground mt-2">Base: {r.base_resume_filename}</p>}
-          {s.next_action_date && (
-            <p className="text-caption-sm text-warning mt-1">
-              Next: <TimeStamp iso={s.next_action_date} className="text-caption-sm text-warning" />
-              {s.next_action_note ? ` · ${s.next_action_note}` : ''}
-            </p>
-          )}
+          {r.base_resume_filename && <p className="text-caption-sm text-muted-foreground mt-2 truncate">Base: {r.base_resume_filename}</p>}
         </div>
         <div className="flex items-center gap-3 shrink-0">
           {ats != null && (
@@ -2071,7 +1846,7 @@ function TailoringRecordCard({ r }: { r: any }) {
   );
 }
 
-function ParsedResumeView({ r }: { r: any }) {
+function ParsedResumeView({ r }: { r: NonNullable<UserDetail['parsed_resume']> }) {
   return (
     <div className="space-y-5">
       {r.summary && (
@@ -2088,7 +1863,7 @@ function ParsedResumeView({ r }: { r: any }) {
               <div key={cat}>
                 <p className="text-caption-sm text-primary font-medium mb-1">{cat}</p>
                 <div className="flex flex-wrap gap-1.5">
-                  {(sk as string[]).map((s, i) => (
+                  {(Array.isArray(sk) ? sk : []).map((s, i) => (
                     <span key={i} className="px-2 py-0.5 rounded text-caption-sm bg-muted/70 border border-border text-muted-foreground">{s}</span>
                   ))}
                 </div>
@@ -2097,11 +1872,11 @@ function ParsedResumeView({ r }: { r: any }) {
           </div>
         </div>
       )}
-      {r.experience?.length > 0 && (
+      {!!r.experience?.length && (
         <div className="rounded-2xl border border-border bg-card p-5">
           <p className="text-caption-sm text-muted-foreground uppercase tracking-wider font-semibold mb-3">Experience ({r.experience.length})</p>
           <div className="space-y-3">
-            {r.experience.map((e: any, i: number) => (
+            {r.experience.map((e, i) => (
               <div key={i} className="border-l-2 border-primary/30 pl-4">
                 <div className="flex items-start justify-between gap-3">
                   <div>
@@ -2110,7 +1885,7 @@ function ParsedResumeView({ r }: { r: any }) {
                   </div>
                   {e.dates && <span className="text-caption-sm text-muted-foreground whitespace-nowrap">{e.dates}</span>}
                 </div>
-                {e.bullets?.length > 0 && (
+                {!!e.bullets?.length && (
                   <ul className="mt-2 space-y-1">
                     {e.bullets.map((b: string, j: number) => (
                       <li key={j} className="text-caption-sm text-muted-foreground leading-relaxed flex gap-2">

@@ -210,7 +210,7 @@ describe('Gmail review', () => {
     });
     render(<GmailIntegration />);
     expect(await screen.findByRole('status')).toHaveTextContent(
-      'Checked 50 emails. 2 statuses updated for you, 3 waiting for your review.',
+      'Checked 50 emails · 2 statuses updated · 3 flagged for review',
     );
   });
 
@@ -262,7 +262,7 @@ describe('Gmail review', () => {
   test('unavailable Gmail setup is explained rather than silently removed', async () => {
     render(<GmailIntegration />);
     expect(await screen.findByText('Gmail connection is switched off')).toBeInTheDocument();
-    expect(screen.getByText(/nothing is read from your email/)).toBeInTheDocument();
+    expect(screen.getByText(/No email is read/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Connect Gmail' })).toBeDisabled();
   });
 
@@ -272,6 +272,7 @@ describe('Gmail review', () => {
         configured: true,
         connected: true,
         pending_suggestions: 7,
+        auto_sync: { enabled: true, interval_hours: 6 },
         has_more: true,
         last_synced_at: null,
         last_sync_summary: { messages_scanned: 50, auto_applied: 2, suggested: 7, ignored: 0 },
@@ -281,7 +282,7 @@ describe('Gmail review', () => {
     expect(await screen.findByText('Gmail check paused, more email to read')).toBeInTheDocument();
     expect(screen.getByText(/50 emails read so far/)).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Aspirely carries on by itself within about 30 minutes',
+      'The next automatic check will resume the scan.',
     );
     expect(screen.getByRole('button', { name: 'Continue now' })).toBeEnabled();
     expect(screen.queryByText(/Not checked yet/i)).not.toBeInTheDocument();
@@ -300,7 +301,7 @@ describe('Gmail review', () => {
     });
     render(<GmailIntegration />);
     expect(await screen.findByText(/Last checked just now/)).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Last check: 3 emails checked');
+    expect(screen.getByRole('status')).toHaveTextContent('Checked 3 emails');
     expect(screen.getByRole('button', { name: 'Check Gmail now' })).toBeEnabled();
   });
 

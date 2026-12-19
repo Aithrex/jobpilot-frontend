@@ -23,7 +23,6 @@ import { ExperienceCountBreakdown } from '@/components/job-search/ExperienceLeve
 import { useJobTitles } from '@/hooks/useJobTitles';
 import { timeZoneName, useViewerTimeZone } from '@/lib/viewerTimezone';
 import { JOB_FEED_PAGE_SIZE, RECENCY_OPTIONS, toJob } from '@/lib/careerJobs';
-import { isHiddenJob } from '@/lib/hiddenJobs';
 import { clearImpression, recordFirstPageImpressions } from '@/lib/boardImpressions';
 import { JobQuickLook } from '@/components/job-search/JobQuickLook';
 import { COMPARE_MAX, CompareTray } from '@/components/job-search/CompareTray';
@@ -84,7 +83,7 @@ interface CombinedJobsPanelProps {
   unsaveJob: (jobId: string) => void | Promise<unknown>;
   quickApply: (job: Job, opts?: { skipOpen?: boolean }) => void | Promise<unknown>;
   isApplyConfirmPending?: (jobId: string) => boolean;
-  confirmApplied?: (jobId: string) => void | Promise<unknown>;
+  confirmApplied?: (jobId: string, jobHint?: Job) => void | Promise<unknown>;
   dismissApplyConfirm?: (jobId: string) => void;
   applyConfirmJob?: Job | null;
   closeApplyConfirmDialog?: () => void;
@@ -135,6 +134,11 @@ export function CombinedJobsPanel({
     hasResult,
     canSearch,
     titlesPending,
+    searchQueued,
+    country,
+    region,
+    city,
+    remoteOnly,
     lastSyncedAt,
     sync,
     ensureStarted,
@@ -213,7 +217,7 @@ export function CombinedJobsPanel({
     }
     setPage(1);
   }, [recency, search, seniorityKey, minScore, sponsorFilter, showApplied, sortBy, showWeaker,
-    newOnly, companies, collapseReposts, setPage]);
+    newOnly, companies, collapseReposts, country, region, city, remoteOnly, setPage]);
 
   // Cards marked applied from the keyboard leave the list at once; the write
   // happens when their Undo window closes.
@@ -479,7 +483,7 @@ export function CombinedJobsPanel({
         onQuickApply={(opts) => acted(job, () => quickApply(toJob(job, 'career portal'), opts))}
         applyConfirmPending={isApplyConfirmPending?.(job.job_id)}
         applyConfirmModalJobId={showApplyOverlay ? applyConfirmJob?.job_id : undefined}
-        onConfirmApplied={confirmApplied ? () => void confirmApplied(job.job_id, job) : undefined}
+        onConfirmApplied={confirmApplied ? () => void confirmApplied(job.job_id, toJob(job, 'career portal')) : undefined}
         onConfirmNotYet={dismissApplyConfirm ? () => dismissApplyConfirm(job.job_id) : undefined}
         onApplyWithTailor={beginApplyWithTailor
           ? () => acted(job, () => beginApplyWithTailor(toJob(job, 'career portal')))
@@ -514,7 +518,9 @@ export function CombinedJobsPanel({
           ) : hasResult && roleCount > 0 ? (
             <ExperienceCountBreakdown emphasis className="text-sm" />
           ) : null}
-          {titlesPending && (
+          {searchQueued ? (
+            <p className="text-xs font-medium text-muted-foreground">Your updated search will run next.</p>
+          ) : titlesPending && (
             <p className="text-xs font-medium text-warning">Title changes need Search.</p>
           )}
         </div>
@@ -627,7 +633,7 @@ export function CombinedJobsPanel({
             Some jobs could not load ({failedSources.map((k) => SOURCE_LABEL[k]).join(', ')}). Showing
             the rest.
           </span>
-          <Button type="button" size="sm" variant="outline" className="hit-target h-8 text-xs" onClick={() => sync(false)}>
+          <Button type="button" size="sm" variant="outline" className="hit-target h-8 text-xs" onClick={() => sync(true)}>
             Try again
           </Button>
         </div>

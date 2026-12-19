@@ -101,13 +101,9 @@ export function saveCombinedPrefs(prefs: CombinedJobsPrefs): void {
   }
 }
 
-/** Case-insensitive, order-independent set equality. */
-function sameTitleSet(a: string[], b: string[]): boolean {
-  const setA = new Set(a.map((t) => t.toLowerCase()));
-  const setB = new Set(b.map((t) => t.toLowerCase()));
-  if (setA.size !== setB.size) return false;
-  for (const t of setA) if (!setB.has(t)) return false;
-  return true;
+/** Match board_snapshot.signature. The crawl uses the first few titles. */
+function sameTitles(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((t, i) => t.trim().toLowerCase() === b[i].trim().toLowerCase());
 }
 
 export interface CombinedJobsController {
@@ -222,6 +218,9 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
   const stagedBuiltRef = useRef<number | null>(null);
   const [pendingNewIds, setPendingNewIds] = useState<string[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const runningRef = useRef(false);
+  const scannedRef = useRef<string[] | null>(null);
   const [arrivedIds, setArrivedIds] = useState<ReadonlySet<string>>(() => new Set());
 
   /** Render one finished tab - from a scan or from the stored board. */
@@ -255,7 +254,7 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
       // stay as they are while it runs.
       const quiet = stagingRef.current;
       if (!quiet) setStates((s) => ({ ...s, [key]: { ...EMPTY_STATE, loading: true } }));
-      const resp = await fn(params, (partial) => {
+      const onPartial = (partial: WorkdayJobsResult) => {
         // A staged refresh never streams into the list on screen.
         if (partial?.jobs?.length && !stagingRef.current) {
           setSources((s) => ({ ...s, [key]: partial.jobs }));
@@ -271,16 +270,22 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
             tenantsTotal: partial.progress?.tenants_total ?? s[key].tenantsTotal,
           },
         }));
-      });
-      if (resp.error) {
+      };
+      let resp;
+      try {
+        resp = await fn(params, onPartial);
+      } catch {
+        resp = undefined;
+      }
+      if (resp?.error || !Array.isArray(resp?.data?.jobs) || resp.data.ok === false) {
         if (quiet) return false;
         setStates((s) => ({
           ...s,
-          [key]: { ...s[key], loading: false, error: resp.error ?? 'We could not finish the search. Please try again.' },
+          [key]: { ...s[key], loading: false, error: resp?.error || 'We could not finish the search. Please try again.' },
         }));
         return false;
       }
-      if (resp.data) applyResult(key, resp.data);
+      applyResult(key, resp.data);
       return true;
     },
     [applyResult],
@@ -334,7 +339,21 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
       // Snapshot the ref the moment the scan starts so all three sources search
       // the exact same title set, even if the user keeps editing mid-scan.
       const titlesSnapshot = titlesRef.current;
-      if (titlesSnapshot.length === 0) return; // nothing to search - skip the fan-out
+      if (titlesSnapshot.length === 0 || runningRef.current) return 'skipped' as const;
+      runningRef.current = true;
+      const changed = !!scannedRef.current && !sameTitles(titlesSnapshot, scannedRef.current);
+      scannedRef.current = titlesSnapshot;
+      if (changed) {
+        // Every source, even a failed one, must belong to this search.
+        sourcesRef.current = INIT_SOURCES;
+        setSources(INIT_SOURCES);
+        setPolicies(INIT_POLICIES);
+        setStates(INIT_STATES);
+        setBuiltAt(null);
+        setHasResult(false);
+        setResumeSkillCount(null);
+        setArrivedIds(new Set());
+      }
       setLastScanTitles(titlesSnapshot);
       const params: WorkdayJobsParams = {
         titles: titlesSnapshot,
@@ -356,7 +375,9 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
       // brings is compared with what the reader is looking at, and only roles
       // they have not seen are offered ("5 new roles"), never reshuffled in.
       // "Check now" (manual, not forced) is staged too: it offers what is new.
-      let staged = (reason === 'interval' || (reason === 'manual' && !force)) && hasResultRef.current;
+      let staged = !changed && (reason === 'interval' || (reason === 'manual' && !force)) && hasResultRef.current;
+      setPendingNewIds([]);
+      setSearching(!staged);
       stagingRef.current = staged;
       if (staged) setRefreshing(true);
       stagedRef.current = staged ? { ...sourcesRef.current } : null;
@@ -373,6 +394,7 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
           // 2026-11-16: a reload must not "scan again"). It stays as it is
           // and the update runs behind it, offering only what is new.
           staged = true;
+          setSearching(false);
           stagingRef.current = true;
           stagedRef.current = { ...sourcesRef.current, ...got };
           setRefreshing(true);
@@ -385,13 +407,15 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
             runOne('careers', apiService.searchCareerPagesJobs.bind(apiService), { ...params, force_refresh: bypass }),
             runOne('mncs', apiService.searchMncJobs.bind(apiService), { ...params, force_refresh: bypass }),
           ]);
-          // Every source failed and nothing stored stood in: a failed refresh.
-          if (results.every((ok) => !ok) && snapshot === 'none') outcome = 'error';
+          // Keeping a stale snapshot on screen must not reset its age.
+          if (results.every((ok) => !ok)) outcome = 'error';
           else if (staged) stagedBuiltRef.current = Date.now();
           else setBuiltAt(Date.now());
         }
       } finally {
+        runningRef.current = false;
         stagingRef.current = false;
+        setSearching(false);
         setRefreshing(false);
       }
       if (staged && stagedRef.current && outcome !== 'error') {
@@ -453,7 +477,7 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
     [policies],
   );
 
-  const loading = states.workday.loading || states.careers.loading || states.mncs.loading;
+  const loading = searching || states.workday.loading || states.careers.loading || states.mncs.loading;
   const progress = useMemo(() => {
     const done = states.workday.tenantsDone + states.careers.tenantsDone + states.mncs.tenantsDone;
     const total =
@@ -463,8 +487,8 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
 
   const canSearch = titles.length > 0;
   const titlesPending = useMemo(
-    () => hasResult && lastScanTitles != null && !sameTitleSet(titles, lastScanTitles),
-    [hasResult, lastScanTitles, titles],
+    () => lastScanTitles ? !sameTitles(titles, lastScanTitles) : ready && titles.length > 0,
+    [ready, lastScanTitles, titles],
   );
 
   return {

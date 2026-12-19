@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest';
 import TailorPage from '../../TailorPage';
 import { AtsScoreCard } from '../AtsScoreCard';
-import type { ATSScores } from '@/types/resume';
+import { atsFixture } from './atsFixture';
 
 const api = vi.hoisted(() => ({
   listBaseResumes: vi.fn(async () => ({ data: { versions: [{ parse_status: 'parsed', is_active: true }] } })),
@@ -51,6 +51,18 @@ test('two submissions show their own worker scores without a second job', async 
   expect(api.fetchATSScores).not.toHaveBeenCalled();
 });
 
+test('starting another job clears the previous score and allows a fresh submission', async () => {
+  api.tailorResumeWithJDText.mockResolvedValueOnce(response('a', 79)).mockResolvedValueOnce(response('b', 85));
+  await start();
+  await screen.findByText('79');
+  fireEvent.click(screen.getByRole('button', { name: 'Tailor for another job' }));
+  expect(screen.queryByText('79')).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('job'), { target: { value: 'Platform engineer' } });
+  await act(async () => { fireEvent.click(screen.getByText('Run tailoring')); });
+  await screen.findByText('85');
+  expect(api.fetchATSScores).not.toHaveBeenCalled();
+});
+
 test('older workers without scores trigger a fresh fallback for each run', async () => {
   api.tailorResumeWithJDText.mockResolvedValueOnce(response('a')).mockResolvedValueOnce(response('b'));
   api.fetchATSScores.mockResolvedValueOnce({ data: { ats_scores: { overall: 68 } } })
@@ -66,7 +78,11 @@ test('older workers without scores trigger a fresh fallback for each run', async
 
 test('unavailable score has a reason and can be retried', () => {
   const onRescore = vi.fn();
-  const scores = { overall: null, ats: { score: null, band: 'unavailable', reason: 'Could not check the PDF.' } } as ATSScores;
+  const scores = atsFixture({ ats: {
+    score: null, band: 'unavailable', version: 'ats-1.1', label: 'Unavailable',
+    reason: 'Could not check the PDF.', components: [], deductions: [], caps: [], fixes: [],
+    skills: { proven: [], in_projects: [], listed_only: [], missing: [], nice_to_have_missing: [] },
+  } });
   render(<AtsScoreCard scores={scores} loading={false} onRescore={onRescore} />);
   expect(screen.getByText('Could not check the PDF.')).toBeInTheDocument();
   fireEvent.click(screen.getByText('Try again'));
@@ -101,11 +117,11 @@ test('a fallback waits for its own history id', async () => {
 });
 
 test('the breakdown discloses the rubric version, evidence limits and component notes', () => {
-  const scores = { overall: 65, ats: { score: 65, band: 'fair', label: 'Fair', version: 'ats-1.1',
-    skills: { proven: [], in_projects: [], listed_only: [], missing: [] },
+  const scores = atsFixture({ overall: 65, ats: { score: 65, band: 'fair', label: 'Fair', version: 'ats-1.1',
+    skills: { proven: [], in_projects: [], listed_only: [], missing: [], nice_to_have_missing: [] },
     components: [{ key: 'impact', label: 'Impact', points: 5, max: 10, note: 'One skill list excluded.' }],
     deductions: [], fixes: [], caps: [{ key: 'must_have', limit: 65, reason: 'Insufficient work evidence.' }],
-  } } as ATSScores;
+  } });
   render(<AtsScoreCard scores={scores} loading={false} />);
   fireEvent.click(screen.getByText('How it is scored'));
   expect(screen.getByText(/ats-1.1/)).toBeInTheDocument();

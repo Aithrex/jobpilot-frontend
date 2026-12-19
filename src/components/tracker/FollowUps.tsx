@@ -25,7 +25,7 @@ interface FollowUpsProps {
   onNoResponse: (id: string) => void;
   onDismiss: (id: string) => void;
   /** Close everything that has waited past the point a reply is likely. */
-  onCloseStale: () => void;
+  onCloseStale: (ids: string[]) => void;
   closing: boolean;
 }
 
@@ -69,24 +69,26 @@ export default function FollowUps({
   };
 
   const sorted = [...records].sort((a, b) => (waitingDays(b) ?? 0) - (waitingDays(a) ?? 0));
-  const stale = sorted.filter((record) => (waitingDays(record) ?? 0) > STALE_AFTER_DAYS).length;
+  const stale = sorted
+    .filter((record) => (waitingDays(record) ?? 0) > STALE_AFTER_DAYS)
+    .map((record) => record.record_id);
   const shown = all ? sorted : sorted.slice(0, PREVIEW);
 
   return (
     <>
-      {stale > 1 && (
+      {stale.length > 1 && (
         <div className="flex flex-wrap items-center gap-3 border-b border-border/60 bg-muted/40 px-3 py-2.5">
           <p className="min-w-0 flex-1 basis-56 text-body-sm text-foreground">
-            {stale} of these have waited more than {STALE_AFTER_DAYS} days.
+            {stale.length} of these have waited more than {STALE_AFTER_DAYS} days.
           </p>
           <Button
             size="sm"
             variant="outline"
             className="hit-target h-8"
             disabled={closing}
-            onClick={onCloseStale}
+            onClick={() => onCloseStale(stale)}
           >
-            {closing ? 'Closing...' : `Mark ${stale} as no response`}
+            {closing ? 'Closing...' : `Mark ${stale.length} as no response`}
           </Button>
         </div>
       )}

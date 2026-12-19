@@ -29,29 +29,14 @@ function DocumentArrowDownIcon({ className = 'w-4 h-4' }: { className?: string }
 function ArrowLeftIcon({ className = 'w-4 h-4' }: { className?: string }) {
   return (<svg className={className} fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" /></svg>);
 }
-function EyeIcon({ className = 'w-4 h-4' }: { className?: string }) {
-  return (<svg className={className} fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" /><path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>);
-}
 
 // ─── Shared input styling ──────────────────────────────────────────────────
 const inputCls = "w-full px-3 py-2 rounded-lg bg-muted/50 border border-input text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring/30 focus:border-ring/30 transition-all";
 const textareaCls = `${inputCls} resize-none leading-relaxed`;
 const labelCls = "block text-caption-sm font-semibold uppercase tracking-wider text-muted-foreground mb-1.5";
-const sectionHeaderCls = "flex items-center gap-3 mb-3";
 const sectionTitleCls = "text-caption-sm font-semibold uppercase tracking-[0.14em] text-primary";
 const addBtnCls = "hit-target inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-primary border border-primary/25 hover:bg-primary/10 transition-all";
 const removeBtnCls = "hit-target p-1 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all disabled:opacity-30 disabled:cursor-not-allowed";
-
-// ─── Section Header ────────────────────────────────────────────────────────
-function SectionHeader({ title, children }: { title: string; children?: React.ReactNode }) {
-  return (
-    <div className={sectionHeaderCls}>
-      <h3 className={sectionTitleCls}>{title}</h3>
-      <div className="flex-1 h-px bg-border" />
-      {children}
-    </div>
-  );
-}
 
 // ─── Collapsible section wrapper ───────────────────────────────────────────
 function CollapsibleSection({ title, defaultOpen = true, children, actions }: {

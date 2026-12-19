@@ -19,6 +19,8 @@ import { useMediaQuery } from './useMediaQuery';
 import type { ApplicationPatch } from './useTrackerData';
 
 interface StageRailProps {
+  /** A search or explicit filter must expose every matching stage at once. */
+  showMatches?: boolean;
   records: TailoringRecord[];
   selectedId: string | null;
   savingId: string | null;
@@ -29,6 +31,7 @@ interface StageRailProps {
 }
 
 export default function StageRail({
+  showMatches,
   records,
   selectedId,
   savingId,
@@ -102,13 +105,17 @@ export default function StageRail({
   const expandedSection =
     STAGE_SECTIONS.find((s) => s.id === expandedId) || STAGE_SECTIONS[0];
 
+  const section = showMatches
+    ? { id: 'matches', label: 'Matches', statuses: [], dot: '', defaultOpen: true }
+    : expandedSection;
   const column = (
     <StageColumn
-      section={expandedSection}
-      records={byStage.get(expandedSection.id) || []}
+      key={section.id}
+      section={section}
+      records={showMatches ? records : byStage.get(section.id) || []}
       selectedId={selectedId}
       savingId={savingId}
-      canDrag={canDrag}
+      canDrag={canDrag && !showMatches}
       onSelect={onSelect}
       onPatch={onPatch}
       onDragStart={setDraggingId}
@@ -118,6 +125,10 @@ export default function StageRail({
       }}
     />
   );
+
+  if (showMatches) {
+    return <div className="overflow-hidden rounded-xl border border-border bg-card shadow-soft">{column}</div>;
+  }
 
   if (!roomForSpines) {
     return (

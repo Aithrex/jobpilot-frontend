@@ -1,4 +1,5 @@
 import { fitBandRankOf } from '@/components/job-search/fitBands';
+import { APPLIED_PIPELINE_STATUSES } from '@/lib/savedJobs';
 import type { Job, WorkdayJob, WorkdayRecency } from '@/types/jobs';
 
 /**
@@ -234,17 +235,6 @@ export function isMarketplaceListing(job: WorkdayJob): boolean {
   return tenant === 'jobgether' || company === 'jobgether';
 }
 
-/** Pipeline statuses that mean the seeker already acted — hide from discovery
- *  by default; when shown, pin below still-open roles. `interested` stays
- *  visible (saved, not yet applied). */
-const APPLIED_PIPELINE = new Set([
-  'applied',
-  'interview',
-  'offer',
-  'rejected',
-  'withdrawn',
-]);
-
 /** The age a recency window judges a row by, or null when nothing is known.
  *
  *  A published date wins. An undated row (Rippling, JazzHR, iCIMS and Atlassian
@@ -303,7 +293,7 @@ export function applyUrlKey(url: string | null | undefined): string {
 
 export function isAppliedPipelineStatus(status: string | null | undefined): boolean {
   if (!status) return false;
-  return APPLIED_PIPELINE.has(String(status).toLowerCase());
+  return APPLIED_PIPELINE_STATUSES.has(String(status).toLowerCase());
 }
 
 /** A merged row is "better" if it has the higher match score; description

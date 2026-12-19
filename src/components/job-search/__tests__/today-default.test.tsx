@@ -7,7 +7,7 @@ import { CombinedJobsPanel } from '@/components/job-search/CombinedJobsPanel';
 import { useJobSearch } from '@/hooks/useJobSearch';
 import type { WorkdayJob } from '@/types/jobs';
 
-const state = vi.hoisted(() => ({ jobs: [] as WorkdayJob[], loading: false }));
+const state = vi.hoisted(() => ({ jobs: [] as WorkdayJob[], loading: false, scanned: 'Backend Engineer' }));
 vi.mock('@/hooks/useJobTitles', () => ({ useJobTitles: () => ({
   experienceView: null, reviewTitles: [], resolveReview: vi.fn(),
   resumeSync: null, undoResumeSync: vi.fn(), syncRevision: 0,
@@ -15,7 +15,7 @@ vi.mock('@/hooks/useJobTitles', () => ({ useJobTitles: () => ({
 vi.mock('@/hooks/useCombinedJobs', () => ({
   loadCombinedPrefs: () => ({}), saveCombinedPrefs: vi.fn(),
   useCombinedJobs: () => ({ jobs: state.jobs, ready: true, loading: state.loading, hasResult: true,
-    lastScanTitles: ['Backend Engineer'], titles: ['Data Analyst'],
+    lastScanTitles: [state.scanned], titles: ['Data Analyst'],
     canSearch: true, resumeSkillCount: 5, progress: { done: 3, total: 3 },
     states: { workday: {}, careers: {}, mncs: {} }, run: vi.fn(), builtAt: 1 }),
 }));
@@ -53,6 +53,7 @@ function mount() {
 
 beforeEach(() => {
   state.loading = false;
+  state.scanned = 'Backend Engineer';
   localStorage.clear();
   sessionStorage.clear();
 });
@@ -71,6 +72,39 @@ test('an empty Today opens the week once results settle', async () => {
   mount();
   await waitFor(() => expect(feed.recency).toBe('7d'));
   expect(feed.visibleJobs).toHaveLength(30);
+});
+
+test('a new search reconsiders the default date and preserves a deliberate selection', async () => {
+  state.jobs = rows(2, 2, 'week');
+  mount();
+  await waitFor(() => expect(feed.recency).toBe('7d'));
+  state.scanned = 'Cloud Engineer';
+  state.jobs = rows(2, 0, 'new');
+  act(() => feed.setSearch('Role'));
+  await waitFor(() => expect(feed.recency).toBe('today'));
+  act(() => feed.setRecency('today'));
+  state.scanned = 'Data Analyst';
+  state.jobs = rows(2, 2, 'week');
+  act(() => feed.setSearch(''));
+  expect(feed.recency).toBe('today');
+});
+
+test('switching country clears the old city and region, even when the city control disappears', async () => {
+  state.jobs = rows(1, 0, 't').map(j => ({ ...j, location: 'Toronto, ON', country_code: 'CA', geo_us: false }));
+  mount();
+  act(() => { feed.setRegion('Texas'); feed.setCity('Austin'); });
+  act(() => feed.setCountry('CA'));
+  expect(feed.city).toBe('');
+  expect(feed.visibleJobs).toHaveLength(1);
+});
+
+test('changing the place takes the reader to the first matching page', async () => {
+  state.jobs = rows(70, 0, 't').map(j => ({ ...j, location: 'Austin, TX', geo_us: true }));
+  mount();
+  await waitFor(() => expect(feed.visibleJobs).toHaveLength(70));
+  act(() => feed.setPage(2));
+  act(() => feed.setCity('Austin'));
+  expect(feed.page).toBe(1);
 });
 
 test('a partial scan waits and an explicit date wins while loading', async () => {

@@ -12,11 +12,12 @@ const api = vi.hoisted(() => ({
   searchCareerPagesJobs: vi.fn(),
   searchMncJobs: vi.fn(),
 }));
+const seed = vi.hoisted(() => ({ titles: ['Backend Engineer'] }));
 
 vi.mock('@/lib/api', () => ({ apiService: api }));
 vi.mock('@/hooks/useJobTitles', () => ({
   useJobTitles: () => ({
-    titles: ['Backend Engineer'],
+    titles: seed.titles,
     setTitles: vi.fn(),
     resumeTitles: ['Backend Engineer'],
     ready: true,
@@ -40,6 +41,7 @@ const board = (workday: string[]) => ({
 const ids = (jobs: { job_id: string }[]) => jobs.map((j) => j.job_id).sort();
 
 beforeEach(() => {
+  seed.titles = ['Backend Engineer'];
   Object.values(api).forEach((fn) => fn.mockReset());
 });
 
@@ -52,6 +54,46 @@ async function opened() {
 }
 
 describe('a background refresh', () => {
+  it('does not mix in the last role when a source fails or a staged board is pending', async () => {
+    const { result, rerender } = await opened();
+    api.getBoardSnapshot.mockResolvedValueOnce(board(['w8']));
+    await act(async () => { await result.current.run(false, {}, 'interval'); });
+    seed.titles = ['Digital Designer'];
+    rerender();
+    api.searchWorkdayJobs.mockResolvedValueOnce({ error: 'down' });
+    api.searchCareerPagesJobs.mockResolvedValueOnce({ data: tab('design') });
+    api.searchMncJobs.mockResolvedValueOnce({ data: tab() });
+    await act(async () => { await result.current.run(true, {}, 'manual'); });
+    expect(ids(result.current.jobs)).toEqual(['design']);
+    expect(result.current.pendingNewCount).toBe(0);
+    expect(result.current.states.workday.error).toBeTruthy();
+  });
+
+  it('settles failed and malformed responses and still shows successful sources', async () => {
+    const { result } = renderHook(() => useCombinedJobs(true));
+    api.searchWorkdayJobs.mockRejectedValueOnce(new Error('offline'));
+    api.searchCareerPagesJobs.mockResolvedValueOnce({ data: {} });
+    api.searchMncJobs.mockResolvedValueOnce({ data: tab('ok') });
+    await act(async () => { await result.current.run(true, {}, 'manual'); });
+    expect(result.current.loading).toBe(false);
+    expect(ids(result.current.jobs)).toEqual(['ok']);
+    expect(result.current.states.workday.error).toBeTruthy();
+    expect(result.current.states.careers.error).toBeTruthy();
+  });
+
+  it('does not mark a stale snapshot freshly built when every refresh fails', async () => {
+    const stale = board(['w1']);
+    stale.data.fresh = false;
+    api.getBoardSnapshot.mockResolvedValueOnce(stale);
+    api.searchWorkdayJobs.mockResolvedValueOnce({ error: 'down' });
+    api.searchCareerPagesJobs.mockResolvedValueOnce({ error: 'down' });
+    api.searchMncJobs.mockResolvedValueOnce({ error: 'down' });
+    const { result } = renderHook(() => useCombinedJobs(true));
+    await act(async () => { expect(await result.current.run(false, {}, 'initial')).toBe('error'); });
+    expect(result.current.builtAt).toBe(Date.parse(stale.data.built_at));
+    expect(ids(result.current.jobs)).toEqual(['c1', 'm1', 'w1']);
+  });
+
   it('holds new roles until the reader asks for them', async () => {
     const { result } = await opened();
     api.getBoardSnapshot.mockResolvedValueOnce(board(['w1', 'w8', 'w9']));

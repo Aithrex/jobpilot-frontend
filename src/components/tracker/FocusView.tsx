@@ -33,7 +33,7 @@ interface FocusViewProps {
   onPatch: (id: string, patch: ApplicationPatch, opts?: { quiet?: boolean }) => void;
   onNoResponse: (id: string) => void;
   onDismissFollowUp: (id: string) => void;
-  onCloseStale: () => void;
+  onCloseStale: (ids: string[]) => void;
   closing: boolean;
   onShowAll: () => void;
 }

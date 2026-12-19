@@ -523,6 +523,7 @@ export interface WorkdayJob extends EmployerPolicyRowFields {
   job_title?: string;
   role?: string;
   company: string;
+  canonical_employer_id?: string;
   location: string;
   apply_link: string;
   date_posted: string;

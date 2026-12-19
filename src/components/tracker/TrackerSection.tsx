@@ -51,11 +51,11 @@ export default function TrackerSection({
             )}
           />
           {dot && <span aria-hidden className={cn('h-1.5 w-1.5 shrink-0 rounded-full', dot)} />}
-          <span className="truncate text-body-sm font-semibold text-foreground">{label}</span>
+          <span className="shrink-0 text-body-sm font-semibold text-foreground">{label}</span>
           <span className="rounded-full bg-secondary px-1.5 text-caption-sm font-semibold tabular-nums text-secondary-foreground">
             {count}
           </span>
-          {meta && <span className="truncate text-body-sm text-muted-foreground">{meta}</span>}
+          {meta && <span className="hidden truncate text-body-sm text-muted-foreground sm:inline">{meta}</span>}
         </button>
       </h3>
 

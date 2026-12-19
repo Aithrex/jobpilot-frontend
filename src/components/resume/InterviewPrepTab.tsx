@@ -9,7 +9,7 @@ import { formatDate } from "@/components/resume/ResumeDashboard";
 import { normalize, difficultyChip } from "./InterviewPrep/prepUtils";
 import type { NormalizedPrep } from "./InterviewPrep/prepUtils";
 import {
-  Spinner, CopyButton, DifficultyBadge, EmptyState,
+  Spinner, CopyButton, EmptyState,
   QuestionCard, BulletCard, CodingCard, CaseCard, SystemDesignCard, DataChallengeCard,
 } from "./InterviewPrep/PracticeCards";
 import { Link } from "react-router-dom";
@@ -538,7 +538,7 @@ export default function InterviewPrepTab({ embedded }: InterviewPrepTabProps) {
                             keyPrefix="b"
                             reviewed={reviewed} toggleReviewed={toggleReviewed}
                             emptyLabel="behavioral questions"
-                            onPractice={(q) => { setTopTab("mock"); /* user can pick it up from mock */ }}
+                            onPractice={() => setTopTab("mock")}
                             onAskCoach={askCoach}
                           />
                         )}
@@ -758,8 +758,7 @@ function QuestionList({
           index={i}
           reviewed={reviewed.has(`${keyPrefix}-${i}`)}
           onToggleReviewed={() => toggleReviewed(`${keyPrefix}-${i}`)}
-          onPractice={onPractice}
-          {...(onAskCoach ? { onPractice: () => onAskCoach(`Let's drill this behavioral question together. Question: "${q.question}". Start by asking me to answer, then give me feedback STAR-style.`) } : {})}
+          onPractice={onAskCoach ? () => onAskCoach(`Let's drill this behavioral question together. Question: "${q.question}". Start by asking me to answer, then give me feedback STAR-style.`) : onPractice}
         />
       ))}
     </div>

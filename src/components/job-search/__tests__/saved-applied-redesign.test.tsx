@@ -4,6 +4,8 @@ import { describe, expect, test, vi } from 'vitest';
 
 import { ApplicationList, stageOf } from '@/components/job-search/ApplicationList';
 import { SavedNextSteps, savedNote } from '@/components/job-search/SavedNextSteps';
+import { savedTabCounts } from '@/lib/savedNextStep';
+import { isAppliedPipelineStatus } from '@/lib/careerJobs';
 import type { SavedJob } from '@/types/jobs';
 
 vi.mock('@/lib/api', () => ({ apiService: {}, companyLogoSrc: () => '' }));
@@ -42,6 +44,16 @@ function row(id: string, status: SavedJob['status'], extra: Partial<SavedJob> = 
 }
 
 describe('Applied list', () => {
+  test('tracker interviewing and ghosted are applied, never saved or due for follow-up', () => {
+    const tracked = (status: string) => row(status, 'interested', {
+      next_step: { posting_state: 'open', tracker_status: status, applied_at: ago(20) },
+    });
+    const entries = [tracked('interviewing'), tracked('ghosted')];
+    expect(entries.map(stageOf)).toEqual(['interview', 'ghosted']);
+    expect(savedTabCounts(entries)).toMatchObject({ appliedTotal: 2, interviewing: 1, savedTotal: 0, followUps: 0 });
+    expect(isAppliedPipelineStatus('interviewing')).toBe(true);
+    expect(isAppliedPipelineStatus('ghosted')).toBe(true);
+  });
   test('an applied row offers the next step and records it', async () => {
     const update = vi.fn(() => Promise.resolve());
     render(<ApplicationList rows={[row('a1', 'applied', { next_step: { posting_state: 'open', applied_at: ago(10) } })]} updateJobStatus={update} />);

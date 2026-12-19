@@ -31,6 +31,8 @@ export function useTrackerData() {
 
   /** Records already fetched in full. Reset whenever the slim list reloads. */
   const hydratedRef = useRef<Set<string>>(new Set());
+  const latestRead = useRef(0);
+  const changedDuringRead = useRef(new Set<string>());
 
   /**
    * Silent mode re-fetches in place without toggling the page skeleton, so a
@@ -38,30 +40,41 @@ export function useTrackerData() {
    * screen for a second. Only the first load shows the skeleton.
    */
   const load = useCallback(async ({ silent = false }: { silent?: boolean } = {}) => {
+    const request = ++latestRead.current;
+    changedDuringRead.current.clear();
     if (!silent) {
       setLoading(true);
       setLoadError(null);
     }
 
-    // One request. The summary, the follow-up queue and Insights are all worked
-    // out from these rows (trackerInsights.ts), so there is nothing else to wait
-    // for and nothing that can disagree with the list. `view=list` keeps the
-    // payload to the fields a row renders; opening one fetches the rest.
-    await apiService.listTailoringRecords({ view: 'list' }).then((resp) => {
-      if (resp.error) {
+    // The tracker uses the complete set of slim rows for counts and filters.
+    // A later Gmail refresh or stage edit can finish before the last page.
+    try {
+      const resp = await apiService.listTailoringRecords({ view: 'list' });
+      if (request !== latestRead.current) return;
+      if (resp.error || !resp.data) {
         // Track the failure so the page can offer a retry instead of
         // masquerading as an empty pipeline.
-        setLoadError(resp.error);
+        setLoadError(resp.error || 'Could not load applications');
         if (silent) toast.error("Couldn't refresh applications");
-      } else if (resp.data) {
-        setRecords((resp.data.records || []) as TailoringRecord[]);
+      } else {
+        const rows = resp.data.records;
+        const changed = new Set(changedDuringRead.current);
+        setRecords(prev => {
+          if (!changed.size) return rows;
+          const local = new Map(prev.map(row => [row.record_id, row]));
+          return rows.map(row => changed.has(row.record_id) ? local.get(row.record_id) ?? row : row);
+        });
         setLoadError(null);
         // These rows are slim again, so anything previously fetched in full has
         // just been replaced by a stub.
         hydratedRef.current.clear();
       }
-      if (!silent) setLoading(false);
-    });
+    } catch {
+      if (request === latestRead.current) setLoadError('Could not load applications');
+    } finally {
+      if (request === latestRead.current) setLoading(false);
+    }
   }, []);
 
   const refetch = useCallback(() => load(), [load]);
@@ -77,7 +90,8 @@ export function useTrackerData() {
   }, [refetchSilent]);
 
   const updateRecord = useCallback(
-    (id: string, patcher: (r: TailoringRecord) => TailoringRecord) => {
+    (id: string, patcher: (r: TailoringRecord) => TailoringRecord, edited = true) => {
+      if (edited) changedDuringRead.current.add(id);
       setRecords((prev) => prev.map((r) => (r.record_id === id ? patcher(r) : r)));
     },
     [],
@@ -110,7 +124,7 @@ export function useTrackerData() {
         // Local wins on `application`: an optimistic stage change made a moment
         // ago is newer than whatever this response was built from.
         application: { ...(full.application || {}), ...(local.application || {}) },
-      }));
+      }), false);
     },
     [updateRecord],
   );

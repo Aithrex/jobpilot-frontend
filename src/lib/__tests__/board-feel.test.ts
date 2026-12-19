@@ -79,6 +79,20 @@ describe('company checklist and reposts', () => {
     expect(nv?.type).toBe('big_tech_mnc');
   });
 
+  it('separates namesakes, groups aliases and never labels a missing company with an ID', () => {
+    const id = 'emp_123456789abc';
+    const rows = [job('1', { company: 'Acme', canonical_employer_id: id }),
+      job('2', { company: 'Acme Holdings', canonical_employer_id: id }),
+      job('3', { company: 'Acme', canonical_employer_id: 'emp_abcdefabcdef' })];
+    const selected = { ...base, companies: new Set([id]) };
+    const result = selectForYouJobs(rows, selected);
+    expect(result.visibleJobs.map(j => j.job_id).sort()).toEqual(['1', '2']);
+    expect(result.companyFacets.find(f => f.key === id)).toMatchObject({ count: 2, name: 'Acme' });
+    expect(selectForYouJobs([], selected).companyFacets[0].name).not.toContain(id);
+    const legacy = selectForYouJobs(rows, { ...base, companies: new Set(['acme']) });
+    expect(legacy.visibleJobs.map(j => j.job_id).sort()).toEqual(['1', '3']);
+  });
+
   it('a repost folds only under a card still on the board', () => {
     const rows = [job('a'), job('b', { possible_duplicate_of: 'a' }), job('c', { possible_duplicate_of: 'gone' })];
     const r = selectForYouJobs(rows, { ...base, collapseReposts: true });

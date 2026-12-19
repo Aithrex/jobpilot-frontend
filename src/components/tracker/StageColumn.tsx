@@ -37,7 +37,7 @@ export default function StageColumn({
   onDragStart,
   onDragEnd,
 }: StageColumnProps) {
-  const merged = MERGED_SECTION_IDS.has(section.id);
+  const merged = section.id === 'matches' || MERGED_SECTION_IDS.has(section.id);
 
   const renderRows = (rows: TailoringRecord[]) => (
     <ul>

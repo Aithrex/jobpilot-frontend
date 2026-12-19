@@ -56,10 +56,15 @@ export function plural(count: number, one: string, many: string): string {
 export async function startGmailConnect(
   getAuthUrl: () => Promise<{ data?: { auth_url: string }; error?: string }>,
 ): Promise<string | null> {
-  const resp = await getAuthUrl();
-  if (resp.error || !resp.data?.auth_url) {
-    return 'Aspirely could not open the Google sign in screen. Nothing was connected. Try again in a moment.';
+  const failed = 'Could not open Google sign-in. Nothing was connected. Try again.';
+  try {
+    const resp = await getAuthUrl();
+    if (resp.error || !resp.data?.auth_url) return failed;
+    const url = new URL(resp.data.auth_url);
+    if (url.origin !== 'https://accounts.google.com' || url.username || url.password) return failed;
+    window.location.assign(url.href);
+    return null;
+  } catch {
+    return failed;
   }
-  window.location.assign(resp.data.auth_url);
-  return null;
 }

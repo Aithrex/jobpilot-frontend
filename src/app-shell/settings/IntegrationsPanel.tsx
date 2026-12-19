@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { AlertCircle, Check, Github, Linkedin, Loader2, Plug } from "lucide-react";
+import { AlertCircle, Check, Github, Linkedin, Loader2 } from "lucide-react";
 import { apiService } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -141,7 +141,7 @@ export default function IntegrationsPanel() {
       <section className="space-y-3">
         <SectionHeading
           title="Gmail"
-          description="Let Aspirely read replies to your applications and keep the Tracker up to date. Read only. Reviews of unclear email also appear in the Tracker."
+          description="Review suggested changes here or in your tracker."
         />
         <GmailIntegration />
       </section>

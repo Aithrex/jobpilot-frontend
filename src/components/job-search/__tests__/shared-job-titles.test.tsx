@@ -178,6 +178,36 @@ beforeEach(() => {
 });
 
 describe('shared job titles', () => {
+  test('Search commits a typed title without Enter and queues one search behind a running scan', async () => {
+    let finish!: (result: ReturnType<typeof okScan>) => void;
+    api.searchWorkdayJobs.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const user = userEvent.setup();
+    renderJobFeed();
+    await waitFor(() => expect(api.searchWorkdayJobs).toHaveBeenCalledTimes(1));
+    await openJobFeed(user);
+    await user.type(jobFeedTitlesInput(), 'Cloud Engineer');
+    await user.click(screen.getByRole('button', { name: /^(queue )?search$/i }));
+    expect(api.searchWorkdayJobs).toHaveBeenCalledTimes(1);
+    await act(async () => finish(okScan()));
+    await waitFor(() => expect(api.searchWorkdayJobs).toHaveBeenCalledTimes(2));
+    for (const fn of SEARCH_FNS) {
+      expect(api[fn].mock.calls[1][0].titles).toEqual([...RESUME_TITLES, 'Cloud Engineer']);
+      expect(api[fn]).toHaveBeenCalledTimes(2);
+    }
+  });
+
+  test('the first manually entered role can start a search on an account with no titles', async () => {
+    api.getTitleSeed.mockResolvedValue(okTitleSeed({ resume_titles: [], resume_count: 0 }));
+    api.getResume.mockResolvedValue({ data: {} });
+    const user = userEvent.setup();
+    renderJobFeed();
+    await openJobFeed(user);
+    await user.type(jobFeedTitlesInput(), 'Cloud Engineer{Enter}');
+    await user.click(screen.getByRole('button', { name: /^search$/i }));
+    await waitFor(() => expect(api.searchWorkdayJobs).toHaveBeenCalledTimes(1));
+    expect(api.searchWorkdayJobs.mock.calls[0][0].titles).toEqual(['Cloud Engineer']);
+  });
+
   test('3. mounting fires the title seed and the synth once', async () => {
     api.getTitleSeed.mockResolvedValue(
       okTitleSeed({ resume_titles: ['Backend Engineer'], resume_count: 1 }),

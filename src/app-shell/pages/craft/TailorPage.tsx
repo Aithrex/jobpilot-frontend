@@ -82,10 +82,8 @@ import {
   removeBulletAt,
   replaceSummarySentence,
   removeSummarySentence,
-  appendBulletOrClause,
 } from '@/lib/resumeMutations';
 import { resolveAnchor } from '@/lib/reviewAnchors';
-import type { EvidenceTarget } from './tailor/MatchGapsPanel';
 import { bestMatch } from '@/lib/textDiff';
 import { ProgressStepper } from './tailor/ProgressStepper';
 import { StartPreview } from './tailor/StartPreview';
@@ -158,8 +156,6 @@ export default function TailorPage() {
   >({});
   // The displayed ATS score no longer matches the edited resume.
   const [scoreStale, setScoreStale] = useState(false);
-  const [scoreDelta, setScoreDelta] = useState<number | null>(null);
-  const prevOverallRef = useRef<number | null>(null);
 
   const tailorAbortRef = useRef<AbortController | null>(null);
   const atsAbortRef = useRef<AbortController | null>(null);
@@ -401,19 +397,6 @@ export default function TailorPage() {
           if (ctrl.signal.aborted) return;
           setAtsLoading(false);
           if (r.data?.ats_scores) {
-            const next = r.data.ats_scores.overall;
-            const prev = prevOverallRef.current;
-            if (
-              opts?.silent &&
-              prev != null &&
-              typeof next === 'number' &&
-              next !== prev
-            ) {
-              setScoreDelta(next - prev);
-            } else if (!opts?.silent) {
-              setScoreDelta(null);
-            }
-            if (typeof next === 'number') prevOverallRef.current = next;
             setResult((p) => (p ? { ...p, ats_scores: r.data!.ats_scores } : p));
             void updateRecordATS(r.data.ats_scores, ctrl.signal);
             setScoreStale(false);
@@ -446,8 +429,6 @@ export default function TailorPage() {
     setAtsLoading(false);
     setAtsError('');
     setScoreStale(false);
-    setScoreDelta(null);
-    prevOverallRef.current = null;
   }, []);
 
   /* ── Re-score after edits (gradient is honest now; the number may move). ─ */
@@ -585,7 +566,6 @@ export default function TailorPage() {
     }
     const scores = combined.data.ats_scores ?? undefined;
     recordIdRef.current = combined.data.record_id || null;
-    prevOverallRef.current = scores?.overall ?? null;
     setInspectorTab('ats');
     setResult({
       ats_scores: scores,
@@ -758,7 +738,6 @@ export default function TailorPage() {
     if (resp.data?.tailored_resume) {
       resetScoring();
       const scores = resp.data.ats_scores ?? undefined;
-      prevOverallRef.current = scores?.overall ?? null;
       if (result?.tailored_resume) setPreviousResume(result.tailored_resume);
       setResult((prev) =>
         prev
@@ -1047,30 +1026,6 @@ export default function TailorPage() {
   }, [atsLoading]);
 
   /* ── Version + keyword + new-session helpers ─────────────────────────────── */
-  const handleAttachEvidence = useCallback(
-    (term: string, target: EvidenceTarget) => {
-      setResult((prev) => {
-        if (!prev) return prev;
-        const withBullet = appendBulletOrClause(
-          prev.tailored_resume,
-          target.section,
-          target.itemIndex,
-          target.bulletIndex,
-          target.clause,
-          !!target.asNewBullet,
-        );
-        return {
-          ...prev,
-          tailored_resume: withBullet,
-        };
-      });
-      setScoreStale(true);
-      apiService.trackCraftEvent('gap_attach_evidence', term);
-      toast.success(`Recorded ${term} against a bullet. Run Recheck to refresh the review. Your resume text stays as it is.`);
-    },
-    [],
-  );
-
   const handleRestoreVersion = useCallback((version: VersionEntry) => {
     setResult((prev) =>
       prev ? { ...prev, tailored_resume: version.resume, ats_scores: undefined } : prev,
@@ -1114,7 +1069,6 @@ export default function TailorPage() {
     setInspectorTab('jd');
     setDownloadMenuOpen(false);
     setVersions([]);
-    setDismissedNudges(new Set());
     setReviewDecisions({});
     tailorAbortRef.current?.abort();
     regenAbortRef.current?.abort();

@@ -154,9 +154,31 @@ describe('tailoring history pagination', () => {
     expect(response.error).toBeTruthy();
     expect(response.data).toBeUndefined();
   });
+
+  test('restarts a tracker read once when a concurrent insert shifts page boundaries', async () => {
+    const row = { record_id: 'r1' };
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { records: [row], next_offset: 1, total: 2 }));
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { records: [row], next_offset: 2, total: 3 }));
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, {
+      records: [{ record_id: 'r3' }, row, { record_id: 'r2' }], next_offset: null, total: 3,
+    }));
+    const result = await apiService.listTailoringRecords({ view: 'list' });
+    expect(String(fetchMock.mock.calls[2][0])).toContain('offset=0');
+    expect(result.data?.records.map(r => r.record_id)).toEqual(['r3', 'r1', 'r2']);
+  });
 });
 
 describe('upload error surfaces', () => {
+  test('parser uploads return the worker document and reject empty direct responses', async () => {
+    const file = new File(['pdf'], 'test.pdf', { type: 'application/pdf' });
+    const result = { resume_id: 'r1', parsed_resume: { skills: ['Python'] } };
+    fetchMock.mockResolvedValueOnce(jsonResponse(202, { job_id: 'parser' }))
+      .mockResolvedValueOnce(jsonResponse(200, { status: 'completed', result }));
+    expect((await apiService.uploadResumeForParser(file)).data).toEqual(result);
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, {}));
+    expect((await apiService.uploadResumeForParser(file)).error).toBeTruthy();
+  });
+
   test('503 storage_unavailable maps to user-safe copy (not a logout)', async () => {
     fetchMock.mockResolvedValueOnce(
       jsonResponse(503, { error: 'storage_unavailable' }),

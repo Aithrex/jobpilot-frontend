@@ -1,4 +1,4 @@
-import { isAppliedSavedJob } from '@/lib/savedJobs';
+import { isAppliedSavedJob, savedStatus } from '@/lib/savedJobs';
 import type { SavedJob } from '@/types/jobs';
 
 /**
@@ -31,7 +31,7 @@ export const APPLIED_GROUPS: Array<{ key: AppliedGroup; label: string; hint: str
   { key: 'follow_up', label: 'Follow up', hint: `Applied ${FOLLOW_UP_AFTER_DAYS}+ days ago, no update yet` },
   { key: 'waiting', label: 'Waiting', hint: `Applied in the last ${FOLLOW_UP_AFTER_DAYS} days` },
   { key: 'interviewing', label: 'Interviewing', hint: 'Interview or offer stage' },
-  { key: 'closed', label: 'Closed out', hint: 'Rejected or withdrawn', collapsed: true },
+  { key: 'closed', label: 'Closed out', hint: 'Rejected, withdrawn or ghosted', collapsed: true },
 ];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -62,10 +62,9 @@ export function savedGroupOf(row: SavedJob, now = Date.now()): SavedGroup {
 }
 
 export function appliedGroupOf(row: SavedJob, now = Date.now()): AppliedGroup {
-  const status = (row.next_step?.tracker_status || row.status || '').toLowerCase();
-  const own = (row.status || '').toLowerCase();
-  if (own === 'rejected' || own === 'withdrawn' || status === 'rejected' || status === 'withdrawn') return 'closed';
-  if (own === 'interview' || own === 'offer' || status === 'interview' || status === 'offer') return 'interviewing';
+  const status = savedStatus(row);
+  if (status === 'rejected' || status === 'withdrawn' || status === 'ghosted') return 'closed';
+  if (status === 'interview' || status === 'offer') return 'interviewing';
   const days = daysSince(row.next_step?.applied_at, now);
   // No applied date known: we cannot say a follow-up is due, so it waits.
   if (days != null && days >= FOLLOW_UP_AFTER_DAYS) return 'follow_up';

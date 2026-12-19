@@ -7,12 +7,13 @@
  * `status.sync` and never asks the user to press Continue.
  */
 import { confirmAction } from '@/components/ui/confirm';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Mail, MailCheck, ShieldAlert } from 'lucide-react';
+import { CalendarClock, Mail, MailCheck, RefreshCw, ShieldAlert, ShieldCheck } from 'lucide-react';
 
 import { apiService } from '@/lib/api';
+import { CONTACT_EMAIL } from '@/lib/legal';
 import { cn } from '@/lib/utils';
 import GmailActivity from '@/components/resume/GmailActivity';
 import GmailSuggestions, {
@@ -34,9 +35,6 @@ import type {
   GmailSyncRun,
   GmailSyncSummary,
 } from '@/types/gmail';
-
-/** Gmail mark - Google's literal brand colors (intentional; all chrome around it stays tokenized). */
-const GMAIL_MARK = 'bg-gradient-to-br from-[#EA4335] via-[#FBBC05] to-[#34A853]';
 
 const PRIMARY_BTN =
   'rounded-lg bg-primary px-3 py-2 text-label font-semibold text-primary-foreground shadow-soft transition-colors hover:bg-primary/90 disabled:opacity-60';
@@ -60,42 +58,28 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 type Notice = { tone: 'error' | 'info'; text: string };
 
 /** What Aspirely reads, keeps and never does. In view wherever the user connects. */
-function GmailPromises({ testing }: { testing: boolean }) {
+function GmailPromises() {
   return (
     <ul className="mt-2 list-disc space-y-1 pl-5 text-label text-muted-foreground">
       <li>
-        <span className="font-medium text-foreground">Reads:</span> only email about job
-        applications. Aspirely asks Gmail for messages from the last 60 days that mention things
-        like an application or an interview, and opens nothing else. Promotions and Social are
-        left out.
+        The first scan looks for application emails from the past 60 days, excluding Promotions and Social.
       </li>
       <li>
-        <span className="font-medium text-foreground">Keeps:</span> only the sender, subject, date
-        and a short excerpt of email that matches one of your applications.
+        Matches keep the sender, subject, date and a short excerpt.
       </li>
       <li>
-        <span className="font-medium text-foreground">Never:</span> sends, deletes, moves or marks
-        email. Access is read only.
+        Aspirely never sends, deletes, moves or marks email. Access is read only.
       </li>
       <li>
-        <span className="font-medium text-foreground">Limited Use:</span> Gmail data is used only
-        to update this tracker. It is never sold, never used for ads and never used to train AI
-        models, as Google's Limited Use rules require.{' '}
+        Gmail data is only for tracking. It is never sold, never used for ads and never used to train AI
+        models. See Google's Limited Use terms in our{' '}
         <Link to="/privacy#google-user-data" className={TEXT_LINK}>
           Privacy policy
         </Link>
       </li>
       <li>
-        <span className="font-medium text-foreground">Your control:</span> disconnect at any time.
-        That deletes the access Aspirely saved.
+        Disconnect anytime to delete saved access.
       </li>
-      {testing && (
-        <li>
-          <span className="font-medium text-foreground">For now:</span> Google is still reviewing
-          Aspirely, so Google ends each Gmail connection after 7 days. You will be asked to
-          reconnect then.
-        </li>
-      )}
     </ul>
   );
 }
@@ -109,8 +93,7 @@ function ResultLine({ summary, tracked }: { summary: GmailSyncSummary; tracked: 
     case 'no_applications':
       return (
         <>
-          Your tracker is empty, so there was nothing to look for and no email was read. Gmail can
-          only match replies to jobs that are in this tracker.{' '}
+          Your tracker is empty. No email was read.{' '}
           <Link to="/app/jobs/for-you" className={TEXT_LINK}>
             Find jobs
           </Link>{' '}
@@ -118,46 +101,37 @@ function ResultLine({ summary, tracked }: { summary: GmailSyncSummary; tracked: 
           <Link to="/app/resume/tailor" className={TEXT_LINK}>
             tailor a resume
           </Link>{' '}
-          to add one, then check again.
+          to start tracking.
         </>
       );
     case 'no_mail':
       return summary.window_days ? (
         <>
-          Nothing to read: Gmail found no email about job applications in the last{' '}
+          No application emails found in the last{' '}
           {summary.window_days} days.
         </>
       ) : (
-        <>Nothing new: no email about job applications has arrived since the last check.</>
+        <>No new application emails since the last check.</>
       );
     case 'no_matches':
       return (
         <>
-          Checked {emails}. None were about{' '}
-          {apps ? `the ${plural(apps, 'application', 'applications')} in your tracker` : 'an application in your tracker'}
-          , so nothing changed. Replies to jobs you have not added here cannot be matched.
+          Checked {emails}. No matches for{' '}
+          {apps ? `your ${plural(apps, 'tracked application', 'tracked applications')}` : 'your tracked applications'}.
         </>
       );
     case 'up_to_date':
       return (
         <>
-          Checked {emails}. The replies found agree with what your tracker already shows, so
-          nothing changed.
-        </>
-      );
-    case 'updated':
-      return (
-        <>
-          Checked {emails}. {plural(summary.auto_applied ?? 0, 'status', 'statuses')} updated for
-          you, {summary.suggested ?? 0} waiting for your review.
+          Checked {emails}. Your tracker is up to date.
         </>
       );
     default:
-      // An older backend sends counts with no outcome.
+      // Both 'updated' and older backends that send counts with no outcome.
       return (
         <>
-          Last check: {emails} checked, {plural(summary.auto_applied ?? 0, 'status', 'statuses')}{' '}
-          updated, {summary.suggested ?? 0} waiting for your review.
+          Checked {emails} · {plural(summary.auto_applied ?? 0, 'status', 'statuses')}{' '}
+          updated · {summary.suggested ?? 0} flagged for review
         </>
       );
   }
@@ -185,7 +159,7 @@ function reconnectReason(status: GmailStatus): string {
       return "Aspirely was connected without permission to read Gmail. Reconnect, and on Google's screen tick the box that lets Aspirely view your email messages.";
     case 'expired_or_revoked':
       return status.access?.mode === 'testing'
-        ? 'Google ended this connection. While Google is still reviewing Aspirely, it ends every Gmail connection after 7 days.'
+        ? 'Google ends each test connection after 7 days.'
         : 'Google no longer accepts the saved access. This happens when access is removed in your Google account, or after a Google password change.';
     default:
       // A reason this build does not know still gets a true sentence.
@@ -224,7 +198,7 @@ function GmailAccessRequest({
         resp.status === 400
           ? 'Enter the full Google address, like name@gmail.com.'
           : resp.status === 429
-            ? 'Your request is already saved.'
+            ? 'Too many attempts. Wait an hour before trying again.'
             : 'Your request could not be saved. Try again in a moment.',
       );
       return;
@@ -239,8 +213,8 @@ function GmailAccessRequest({
         <MailCheck className="mt-0.5 h-4 w-4 shrink-0 text-signal" aria-hidden />
         <div className="min-w-0 text-label text-foreground">
           <p>
-            Request sent for <span className="font-semibold">{access.google_email}</span>. We email you once
-            it is added, usually within a day. Then press Connect.
+            Request sent for <span className="break-all font-semibold">{access.google_email}</span>.
+            We email you once it is added.
           </p>
           <button type="button" onClick={() => setEditing(true)} className={cn(QUIET_BTN, 'mt-1 px-0')}>
             Use a different address
@@ -312,6 +286,8 @@ export default function GmailIntegration({
   const [starting, setStarting] = useState(false);
   const [following, setFollowing] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsId = useId();
   const [showSuggestions, setShowSuggestions] = useState(true);
   const [changes, setChanges] = useState<GmailChange[]>([]);
   const [undoBusyId, setUndoBusyId] = useState<string | null>(null);
@@ -347,6 +323,9 @@ export default function GmailIntegration({
     setSuggestions,
     loadError: suggestionsError,
   } = useGmailSuggestions(showReviewQueue && Boolean(status?.connected), onSyncComplete);
+  // The initial watcher may start before the first connected render enables this hook.
+  const reloadQueue = useRef(loadSuggestions);
+  reloadQueue.current = loadSuggestions;
 
   // One watcher at a time; a newer one, or unmount, retires the older.
   const watchRef = useRef<{ cancelled: boolean } | null>(null);
@@ -361,9 +340,9 @@ export default function GmailIntegration({
   const finishWatching = useCallback(async () => {
     watchRef.current = null;
     setFollowing(false);
-    await Promise.all([loadStatus(), loadSuggestions(), loadActivity()]);
+    await Promise.all([loadStatus(), reloadQueue.current(), loadActivity()]);
     onChangedRef.current?.();
-  }, [loadStatus, loadSuggestions, loadActivity]);
+  }, [loadStatus, loadActivity]);
 
   /** Watch a run until it stops running. Progress comes from the status, not from a job. */
   const watchRun = useCallback(
@@ -474,29 +453,40 @@ export default function GmailIntegration({
   // First load. A check may already be running (the background check, or
   // another tab), so pick its progress up. Arriving from Google's screen, start
   // the first check without a second press.
-  const bootRef = useRef(false);
-  useEffect(() => {
-    if (bootRef.current) return;
-    bootRef.current = true;
+  const refreshConnection = useCallback(async () => {
+    const first = await loadStatus();
+    if (!first) return;
+    if (first.connected) void loadActivity();
     const url = new URL(window.location.href);
     const justLinked = url.searchParams.get('gmail') === 'linked';
     if (justLinked) {
       url.searchParams.delete('gmail');
-      window.history.replaceState({}, '', url.toString());
+      window.history.replaceState(window.history.state, '', url.toString());
     }
-    void (async () => {
-      const first = await loadStatus();
-      void loadActivity();
-      if (!first) return;
-      const state = gmailStateOf(first);
-      if (state === 'syncing') {
-        void watchRun(first.sync?.run_id ?? null);
-      } else if (justLinked && first.connected) {
-        toast.success('Gmail connected.');
-        if (state === 'never_synced' && first.tracked_applications !== 0) void handleSync();
-      }
-    })();
+    const state = gmailStateOf(first);
+    if (state === 'syncing') {
+      void watchRun(first.sync?.run_id ?? null);
+    } else if (justLinked && first.connected && state !== 'needs_reconnect') {
+      toast.success('Gmail connected.');
+      if (first.tracked_applications !== 0) void handleSync();
+    }
   }, [loadStatus, loadActivity, watchRun, handleSync]);
+
+  const bootRef = useRef(false);
+  useEffect(() => {
+    if (!bootRef.current) {
+      bootRef.current = true;
+      void refreshConnection();
+    }
+    // A browser Back after Google blocks access can restore the frozen, busy card.
+    const restore = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      setLinking(false);
+      void refreshConnection();
+    };
+    window.addEventListener('pageshow', restore);
+    return () => window.removeEventListener('pageshow', restore);
+  }, [refreshConnection]);
 
   const handleConnect = useCallback(async () => {
     setLinking(true);
@@ -585,7 +575,7 @@ export default function GmailIntegration({
           type="button"
           onClick={() => {
             setLoading(true);
-            void loadStatus();
+            void refreshConnection();
           }}
           className="font-semibold text-primary hover:underline"
         >
@@ -610,13 +600,12 @@ export default function GmailIntegration({
   const icon = (
     <div
       className={cn(
-        GMAIL_MARK,
-        'flex shrink-0 items-center justify-center font-bold text-white shadow-soft',
+        'flex shrink-0 items-center justify-center bg-primary/10 text-primary',
         inline ? 'h-7 w-7 rounded-lg' : 'h-9 w-9 rounded-xl',
       )}
       aria-hidden="true"
     >
-      <Mail className={inline ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
+      <Mail className={inline ? 'size-4' : 'size-5'} />
     </div>
   );
 
@@ -646,9 +635,7 @@ export default function GmailIntegration({
         {row(
           'Gmail connection is switched off',
           <>
-            Connecting Gmail is not available on Aspirely right now, so nothing is read from your
-            email. You can still set stages, notes and follow ups by hand in the tracker. There is
-            nothing you need to do.
+            No email is read. You can still update your tracker manually.
           </>,
           <button type="button" disabled className="rounded-lg bg-muted px-3 py-2 text-label font-semibold text-muted-foreground">
             Connect Gmail
@@ -659,10 +646,10 @@ export default function GmailIntegration({
   }
 
   if (state === 'not_connected') {
-    const access = status.access;
+    const access = testing ? status.access : null;
     // An older backend sends no gate, and lets everyone through.
     const mustAsk = access?.gate === 'invite' && access.state !== 'approved';
-    const chosen = access?.gate === 'invite' ? access.google_email : null;
+    const chosen = access?.state === 'approved' ? access.google_email : null;
     // `try`: Connect first. Someone Google stopped comes back here without a
     // connection, and is offered Ask for access straight away.
     const tryGate = access?.gate === 'try';
@@ -673,8 +660,8 @@ export default function GmailIntegration({
         {row(
           'Keep this tracker up to date from Gmail',
           <>
-            Replies to your applications move them for you: confirmations, interviews and
-            rejections. Read only. Aspirely never sends or deletes email.
+            Track confirmations, interviews and rejections. Read only.
+            {testing && <span className="block">Google ends each Gmail connection after 7 days during testing.</span>}
           </>,
           mustAsk ? null : (
             // After a blocked try or a request, asking is the next step and
@@ -693,8 +680,7 @@ export default function GmailIntegration({
           <p className="mt-3 flex items-start gap-2 text-label text-foreground">
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
             <span>
-              Did Google say access is blocked? Gmail is invite only for now. Ask below and we will add your
-              address.
+              Did Google say access is blocked? Request an invite below.
             </span>
           </p>
         )}
@@ -702,7 +688,10 @@ export default function GmailIntegration({
           <GmailAccessRequest
             access={access}
             inline={inline}
-            onChanged={(next) => setStatus((prev) => (prev ? { ...prev, access: next } : prev))}
+            onChanged={(next) => {
+              setAskOpen(false);
+              setStatus((prev) => (prev ? { ...prev, access: next } : prev));
+            }}
           />
         )}
         {tryGate && !showAsk && !linking && (
@@ -716,21 +705,26 @@ export default function GmailIntegration({
         )}
         {!mustAsk && chosen && !linking && (
           <p className="mt-3 text-label text-foreground">
-            Your address has been added. On Google's screen choose{' '}
-            <span className="font-semibold">{chosen}</span>.
+            On Google's screen choose <span className="break-all font-semibold">{chosen}</span>.
           </p>
         )}
         {linking && (
           <p role="status" className="mt-3 text-label text-muted-foreground">
-            Opening Google. Pick your account and allow read only access, then you come back here.
+            Opening Google. Pick your account and allow read-only access.
           </p>
         )}
         {noticeBlock}
+        {!testing && !linking && (
+          <p className="mt-2 text-label text-muted-foreground">
+            Google blocked access?{' '}
+            <a className={TEXT_LINK} href={`mailto:${CONTACT_EMAIL}?subject=Gmail%20connection`}>Contact support</a>
+          </p>
+        )}
         <details className="mt-3 text-label text-muted-foreground">
           <summary className="cursor-pointer rounded font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             What Aspirely reads, and what it never does
           </summary>
-          <GmailPromises testing={testing && !mustAsk} />
+          <GmailPromises />
         </details>
       </section>
     );
@@ -752,7 +746,7 @@ export default function GmailIntegration({
             <span role="alert" className="text-foreground">
               Aspirely can no longer read {address}. {reconnectReason(status)}
             </span>{' '}
-            Your tracker and earlier updates are safe. No new email is read until you reconnect.
+            No new email is read until you reconnect.
           </>,
           <>
             <button type="button" onClick={handleConnect} disabled={linking} className={PRIMARY_BTN}>
@@ -778,7 +772,7 @@ export default function GmailIntegration({
   const scanned = run?.messages_scanned ?? 0;
   let title = 'Gmail connected';
   let sub: ReactNode;
-  let primaryLabel = 'Check Gmail now';
+  let primaryLabel = inline ? 'Check now' : 'Check Gmail now';
 
   if (busy) {
     title = 'Checking your Gmail';
@@ -802,28 +796,44 @@ export default function GmailIntegration({
     );
   }
 
+  const check = (
+    <button type="button" onClick={handleSync} disabled={busy}
+      className={inline ? cn(QUIET_BTN, 'py-1.5 font-semibold text-foreground') : PRIMARY_BTN}>
+      {busy ? 'Checking...' : primaryLabel}
+    </button>
+  );
+  const cadence = autoSync && (autoSync.interval_hours < 1
+    ? plural(Math.round(autoSync.interval_hours * 60), 'minute', 'minutes')
+    : plural(autoSync.interval_hours, 'hour', 'hours'));
+  const summaryLine = !busy && state === 'synced' && summary && !failedRun && (
+    <p role="status" className="mt-3 text-label text-foreground">
+      <ResultLine summary={summary} tracked={tracked} />
+    </p>
+  );
+
   return (
     <section aria-label="Gmail connection" className="space-y-3">
       <div className={shell}>
-        {row(
-          title,
-          sub,
-          <>
-            <button
-              type="button"
-              onClick={handleSync}
-              disabled={busy}
-              className={
-                inline
-                  ? 'rounded-lg border border-border bg-card px-3 py-1.5 text-label font-semibold text-foreground transition-colors hover:border-primary hover:bg-primary/10 hover:text-primary disabled:opacity-60'
-                  : PRIMARY_BTN
-              }
-            >
-              {busy ? 'Checking...' : primaryLabel}
-            </button>
-            {disconnectButton}
-          </>,
-        )}
+        {inline ? (
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-2 text-label">
+              {icon}
+              <span className="font-semibold">Gmail</span>
+              <span className="text-muted-foreground">
+                {busy ? 'Checking…' : state === 'paused' ? 'Check paused' : status.last_synced_at
+                  ? `Last checked ${formatRelative(status.last_synced_at)}` : 'Not checked yet'}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              {check}
+              <button type="button" aria-label="Gmail settings" aria-expanded={settingsOpen}
+                aria-controls={settingsId} className={cn(QUIET_BTN, 'border-transparent py-1.5')}
+                onClick={() => setSettingsOpen((open) => !open)}>
+                Settings
+              </button>
+            </div>
+          </div>
+        ) : row(title, sub, <>{check}{disconnectButton}</>)}
 
         {busy && (
           <div className="mt-3" role="status" aria-live="polite">
@@ -837,19 +847,19 @@ export default function GmailIntegration({
             <p className="mt-2 text-label text-foreground">
               {scanned > 0
                 ? `${plural(scanned, 'email', 'emails')} read so far. ${plural(run?.auto_applied ?? 0, 'status', 'statuses')} updated, ${run?.suggested ?? 0} waiting for your review.`
-                : 'Starting. Aspirely reads about one email a second, so a first check of a busy inbox can take several minutes.'}
+                : 'Starting the scan. The first check can take a few minutes.'}
             </p>
             <p className="mt-1 text-label text-muted-foreground">
-              You can leave this page or close the tab. The check keeps running and the results
-              will be here when you come back.
+              You can leave this page or close the tab. The check keeps running.
             </p>
           </div>
         )}
 
         {!busy && state === 'paused' && (
           <p role="status" className="mt-3 text-label text-foreground">
-            The check stopped part way and there is more email to read. Aspirely carries on by
-            itself within about 30 minutes, or press Continue now. Nothing read so far is lost.
+            {autoSync
+              ? 'The next automatic check will resume the scan.'
+              : 'Progress saved. Choose Continue now to resume the scan.'}
           </p>
         )}
 
@@ -857,15 +867,14 @@ export default function GmailIntegration({
           <p role="status" className="mt-3 text-label text-foreground">
             {tracked === 0 ? (
               <>
-                Your tracker is empty, so there is nothing for Gmail to match yet.{' '}
+                Add an application before checking Gmail.{' '}
                 <Link to="/app/jobs/for-you" className={TEXT_LINK}>
                   Find jobs
                 </Link>{' '}
                 or{' '}
                 <Link to="/app/resume/tailor" className={TEXT_LINK}>
                   tailor a resume
-                </Link>{' '}
-                to add an application, then check Gmail.
+                </Link>.
               </>
             ) : (
               <>
@@ -873,12 +882,6 @@ export default function GmailIntegration({
                 {tracked ? `your ${plural(tracked, 'application', 'applications')}` : 'your applications'}.
               </>
             )}
-          </p>
-        )}
-
-        {!busy && state === 'synced' && summary && !failedRun && (
-          <p role="status" className="mt-3 text-label text-foreground">
-            <ResultLine summary={summary} tracked={tracked} />
           </p>
         )}
 
@@ -899,43 +902,42 @@ export default function GmailIntegration({
           </p>
         )}
 
-        {/* In Settings these lines are the page. In the tracker they sat above
-            every application, so there they wait behind the fold below. */}
-        {!inline && (
-          <p className="mt-3 text-label text-muted-foreground">
-            {autoSync
-              ? `Aspirely also checks by itself about every ${plural(autoSync.interval_hours, 'hour', 'hours')}, so you do not have to press anything. `
-              : ''}
-            {testing &&
-              (expires
-                ? `Google will end this connection on ${expires} and you will be asked to reconnect. That is Google's 7 day limit while it reviews Aspirely. `
-                : 'Google ends each connection after 7 days while it reviews Aspirely. You will be asked to reconnect then. ')}
-            Read only: Aspirely never sends, deletes or changes email.
-          </p>
+        <div id={settingsId} hidden={inline && !settingsOpen}>
+        {inline && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+            <span className="break-all text-label text-foreground">{address}</span>
+            {disconnectButton}
+          </div>
         )}
+        {summaryLine}
+        <ul aria-label="Gmail settings" className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-label text-muted-foreground">
+          <li className="flex items-center gap-1.5">
+            <ShieldCheck aria-hidden className="h-3.5 w-3.5" /> Read only
+          </li>
+          {status.auto_sync && (
+            <li className="flex items-center gap-1.5">
+              <RefreshCw aria-hidden className="h-3.5 w-3.5" />
+              {cadence ? `Every ${cadence}` : 'Manual checks'}
+            </li>
+          )}
+          {testing && (
+            <li className="flex items-center gap-1.5 font-medium text-foreground">
+              <CalendarClock aria-hidden className="h-3.5 w-3.5" />
+              {expires ? `Reconnect by ${expires}` : 'Reconnect every 7 days'}
+            </li>
+          )}
+        </ul>
 
         <details className="mt-2 text-label text-muted-foreground">
           <summary className="cursor-pointer rounded font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             {inline ? 'About this connection' : 'What Aspirely reads, and what it never does'}
           </summary>
-          {inline && (
-            <p className="mt-2">
-              {autoSync
-                ? `Aspirely checks by itself about every ${plural(autoSync.interval_hours, 'hour', 'hours')}, so you do not have to press anything. `
-                : ''}
-              {testing &&
-                (expires
-                  ? `Google will end this connection on ${expires} and you will be asked to reconnect. That is Google's 7 day limit while it reviews Aspirely.`
-                  : 'Google ends each connection after 7 days while it reviews Aspirely. You will be asked to reconnect then.')}
-            </p>
-          )}
-          <GmailPromises testing={testing} />
+          <GmailPromises />
           <p className="mt-2">
-            A status moves by itself only when the email clearly names one of your applications and
-            its outcome. Anything less certain waits for your review, and every automatic move can
-            be undone.
+            Clear matches update automatically. You can review uncertain matches and undo recent changes.
           </p>
         </details>
+        </div>
 
         <GmailActivity
           changes={changes}

@@ -8,7 +8,6 @@
  */
 import { notifyError } from '@/lib/notify';
 import { useCallback, useEffect, useState } from 'react';
-import { toast } from 'sonner';
 
 import { apiService } from '@/lib/api';
 import { cn } from '@/lib/utils';

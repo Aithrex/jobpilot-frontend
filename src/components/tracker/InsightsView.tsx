@@ -209,7 +209,9 @@ function Waiting({
       {/* About other applications, the answered ones, so it sits apart from the bars. */}
       <p className="mt-3 text-body-sm text-muted-foreground">
         {insights.medianReplyDays === null
-          ? 'No employer has replied yet, so there is no usual reply time to compare with.'
+          ? insights.replied
+            ? 'Reply dates are missing, so we cannot estimate your typical wait yet.'
+            : 'Your typical wait will appear after your first dated reply.'
           : `For comparison: of the ${insights.replySample} ${insights.replySample === 1 ? 'employer that has' : 'employers that have'} replied, half answered within ${insights.medianReplyDays} ${insights.medianReplyDays === 1 ? 'day' : 'days'}.`}
       </p>
       {stale > 0 && (

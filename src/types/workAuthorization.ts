@@ -369,7 +369,7 @@ export function sponsorshipLookupStatus(
  */
 export function hasSponsorshipEvidence(
   signal: EmployerSponsorshipSignal | null | undefined,
-): signal is EmployerSponsorshipSignal {
+): signal is EmployerSponsorshipSignal & { similar_role_approvals: number } {
   if (!signal || sponsorshipLookupStatus(signal) !== 'signal') return false;
   const count = signal.similar_role_approvals;
   if (typeof count !== 'number' || !Number.isFinite(count) || count <= 0) return false;
@@ -385,7 +385,7 @@ export function hasSponsorshipEvidence(
  */
 export function hasCensusAbsentEvidence(
   signal: EmployerSponsorshipSignal | null | undefined,
-): signal is EmployerSponsorshipSignal {
+): signal is EmployerSponsorshipSignal & { status: 'census_absent' } {
   if (!signal || sponsorshipLookupStatus(signal) !== 'census_absent') return false;
   return sponsorshipPeriodLabel(signal) !== null;
 }

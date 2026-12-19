@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
   Loader2, Beaker, Wand2, Sparkles, ListChecks, Compass,
-  BellRing, BookOpen, Bot, Globe, ChevronRight, RefreshCw,
+  BellRing, BookOpen, Bot, ChevronRight, RefreshCw,
 } from 'lucide-react';
 
 type BriefingState =
