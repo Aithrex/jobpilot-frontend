@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, test, vi } from 'vitest';
@@ -7,18 +7,14 @@ import { CombinedJobsPanel } from '@/components/job-search/CombinedJobsPanel';
 import { useJobSearch } from '@/hooks/useJobSearch';
 import type { WorkdayJob } from '@/types/jobs';
 
-/**
- * The board always opens on Today, however few roles it holds (owner's call,
- * 2026-11-04). It used to widen itself to the last 3 days below 20 roles.
- */
-const state = vi.hoisted(() => ({ jobs: [] as WorkdayJob[] }));
+const state = vi.hoisted(() => ({ jobs: [] as WorkdayJob[], loading: false }));
 vi.mock('@/hooks/useJobTitles', () => ({ useJobTitles: () => ({
   experienceView: null, reviewTitles: [], resolveReview: vi.fn(),
   resumeSync: null, undoResumeSync: vi.fn(), syncRevision: 0,
 }) }));
 vi.mock('@/hooks/useCombinedJobs', () => ({
   loadCombinedPrefs: () => ({}), saveCombinedPrefs: vi.fn(),
-  useCombinedJobs: () => ({ jobs: state.jobs, ready: true, loading: false, hasResult: true,
+  useCombinedJobs: () => ({ jobs: state.jobs, ready: true, loading: state.loading, hasResult: true,
     canSearch: true, resumeSkillCount: 5, progress: { done: 3, total: 3 },
     states: { workday: {}, careers: {}, mncs: {} }, run: vi.fn(), builtAt: 1 }),
 }));
@@ -55,6 +51,7 @@ function mount() {
 }
 
 beforeEach(() => {
+  state.loading = false;
   localStorage.clear();
   sessionStorage.clear();
 });
@@ -68,9 +65,22 @@ test('a thin Today still opens on Today, with no widening notice', async () => {
   expect(screen.getAllByTestId('job-card')).toHaveLength(4);
 });
 
-test('an empty Today stays on Today', async () => {
+test('an empty Today opens the week once results settle', async () => {
   state.jobs = rows(30, 2, 'w');
   mount();
-  await new Promise((r) => setTimeout(r, 50));
+  await waitFor(() => expect(feed.recency).toBe('7d'));
+  expect(feed.visibleJobs).toHaveLength(30);
+});
+
+test('a partial scan waits and an explicit date wins while loading', async () => {
+  state.jobs = rows(3, 2, 'w');
+  state.loading = true;
+  mount();
+  await waitFor(() => expect(feed.recencyCounts['7d']).toBe(3));
   expect(feed.recency).toBe('today');
+  act(() => feed.setRecency('today'));
+  state.loading = false;
+  act(() => feed.setSearch('Role'));
+  expect(feed.recency).toBe('today');
+  expect(feed.visibleJobs).toEqual([]);
 });

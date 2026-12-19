@@ -12,7 +12,7 @@ import { useJobTitles, type ResumeTitleSync } from '@/hooks/useJobTitles';
 import { applyUrlKey, SENIORITY_LEVELS, type SeniorityLevel } from '@/lib/careerJobs';
 import { useSavedJobs } from '@/hooks/useSavedJobTabCounts';
 import { HIDDEN_JOBS_CHANGED, loadHiddenJobIds, persistHiddenJobId, unhideJobId } from '@/lib/hiddenJobs';
-import { isNewSince, selectForYouJobs } from '@/lib/forYouSelection';
+import { initialRecency, isNewSince, selectForYouJobs } from '@/lib/forYouSelection';
 import { ANYWHERE } from '@/lib/places';
 import { isPassedOverIn, loadImpressions } from '@/lib/boardImpressions';
 import { DescriptionLevelContext } from '@/hooks/useJobDescription';
@@ -249,16 +249,9 @@ export function CombinedJobsProvider({ children }: { children: React.ReactNode }
   const [location, setLocation] = useState(initialPrefs.location ?? '');
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [search, setSearch] = useState('');
-  // Freshest first: open on today's postings. What made this look broken was
-  // never the window - undated rows were dropped client-side and the server's
-  // own candidate window was ~1 day wide, so "today" was a slice of a slice.
-  // Both are fixed; the segmented control shows per-window counts so moving
-  // to Yesterday or widening to 3/7/30 days stays one click.
-  // The board always opens on Today, however few roles that holds: the owner's
-  // call (2026-11-04). It used to widen itself to the last 3 days below 20,
-  // which read as "the board ignores Today". The per-window counts keep 3/7/30
-  // days one click away.
-  const [recency, setRecency] = useState<WorkdayRecency>('today');
+  // Null distinguishes an untouched date filter from an explicit Today.
+  const [chosenRecency, setRecency] = useState<WorkdayRecency | null>(null);
+  const recency = chosenRecency ?? 'today';
   // Opens on the candidate's OWN levels. It opened on every level until
   // 2026-10-02, and every current user is early-career: a zero-year user's
   // first screen held an architect role and two executive ones.
@@ -322,7 +315,7 @@ export function CombinedJobsProvider({ children }: { children: React.ReactNode }
     (job: WorkdayJob) => isPassedOverIn(impressions, job.job_id),
     [impressions],
   );
-  const { data: savedJobs } = useSavedJobs(started);
+  const { data: savedJobs, isLoading: loadingSaved } = useSavedJobs(started);
   const [hiddenJobIds, setHiddenJobIds] = useState(loadHiddenJobIds);
   useEffect(() => {
     const refresh = (event: Event) => {
@@ -376,6 +369,13 @@ export function CombinedJobsProvider({ children }: { children: React.ReactNode }
   }), [jobs, recency, search, seniorityLevels, includeUnknown, minScore, sponsorFilter,
     showApplied, sortBy, hiddenJobIds, getJobStatus, showWeaker, seenThrough, newOnly,
     isPassedOver, companies, collapseReposts, place]);
+
+  useEffect(() => {
+    if (chosenRecency !== null || !started || !feed.ready || !feed.hasResult ||
+        feed.loading || feed.refreshing || loadingSaved) return;
+    setRecency((choice) => choice ?? initialRecency(selection.recencyCounts));
+  }, [chosenRecency, started, feed.ready, feed.hasResult, feed.loading, feed.refreshing,
+    loadingSaved, selection.recencyCounts]);
 
   const ensureStarted = useCallback(() => setStarted(true), []);
 

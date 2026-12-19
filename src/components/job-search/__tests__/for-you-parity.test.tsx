@@ -155,3 +155,24 @@ test('the detail label updates immediately and Home and Jobs refilter on close',
   expect(feed.levelCounts.senior).toBe(1);
   expect(feed.levelCounts.unknown).toBe(0);
 });
+
+test('an empty Today defaults to seven days after filtering and respects a manual Today', async () => {
+  state.jobs = [row('senior', { seniority: 'senior' }), row('recent', { days_ago: 3 }),
+    row('older', { days_ago: 12 })];
+  mount();
+  await waitFor(() => expect(feed.recency).toBe('7d'));
+  expect(feed.visibleJobs.map((job) => job.job_id)).toEqual(['recent']);
+  expect(screen.getByRole('radio', { name: 'Last 7 days 1' })).toBeChecked();
+  expect(feed.recencyCounts.today).toBe(0);
+  act(() => feed.setRecency('today'));
+  expect(feed.recency).toBe('today');
+  expect(feed.visibleJobs).toEqual([]);
+});
+
+test('a completely empty week keeps Today selected', async () => {
+  state.jobs = [row('older', { days_ago: 12 })];
+  mount();
+  await waitFor(() => expect(feed.recencyCounts['30d']).toBe(1));
+  expect(feed.recency).toBe('today');
+  expect(feed.visibleJobs).toEqual([]);
+});
