@@ -129,3 +129,65 @@ test('new-only count includes a new copy when the original was already seen', ()
   expect(fresh.visibleJobs.map(j => j.job_id)).toEqual(['fresh']);
   expect(fresh.repostsFolded).toBe(0);
 });
+
+describe('initial date based on visible resume and role matches', () => {
+  const fit = { score_version: 'fit-v2.14', eligibility: 'eligible',
+    role_alignment: { tier: 'exact_specialty' } } as const;
+  const recent = row('recent', { fit, days_ago: 3, title: 'Software Engineer II' });
+  const decide = (jobs: WorkdayJob[], over: Partial<ForYouFilters> = {}) =>
+    selectForYouJobs(jobs, filters({ preferredTitles: ['Senior Software Engineer'], ...over })).initialRecency;
+
+  test('a possible or better preferred role today keeps Today', () => {
+    expect(decide([row('today', { fit, match_score: 50 }), recent])).toBe('today');
+  });
+
+  test.each<Partial<WorkdayJob>>([
+    { title: 'Sales Engineer' }, { title: 'Software Engineering Manager' },
+    { match_score: 49 }, { score_basis: 'title_only' }, { fit: undefined },
+    { fit: { ...fit, eligibility: 'ineligible' } },
+    { fit: { ...fit, role_alignment: { tier: 'unrelated' } } },
+  ])('a poor or unconfirmed match cannot block the week %j', (over) => {
+    expect(decide([row('today', { fit, ...over }), recent])).toBe('7d');
+  });
+
+  test('does not widen for hidden, applied, out of level or out of window roles', () => {
+    const today = row('today', { title: 'Sales Engineer', fit });
+    expect(decide([today, recent, row('late', { fit, days_ago: 9 }),
+      row('staff', { fit, seniority: 'staff', days_ago: 2 }), row('done', { fit, days_ago: 5 })],
+    { hiddenJobIds: new Set(['recent']), getJobStatus: id => id === 'done' ? 'applied' : null })).toBe('today');
+  });
+
+  test('uses resume alignment without titles and handles nontechnical preferences', () => {
+    const today = row('today', { fit: { ...fit, role_alignment: { tier: 'adjacent_family' } } });
+    expect(decide([today, recent], { preferredTitles: [] })).toBe('7d');
+    const accounting = { ...recent, title: 'Senior Tax Accountant' };
+    expect(decide([today, accounting], { preferredTitles: ['Tax Accountant'] })).toBe('7d');
+    expect(decide([today, accounting], { preferredTitles: ['Registered Nurse'] })).toBe('today');
+  });
+
+  test('common developer and engineer wording still identifies the preferred role', () => {
+    const other = row('other', { fit, title: 'Sales Engineer' });
+    const dev = { ...recent, title: 'Software Development Engineer' };
+    expect(decide([other, dev], { preferredTitles: ['Software Developer'] })).toBe('7d');
+    const api = { ...recent, title: 'Senior Back End Software Engineer' };
+    expect(decide([other, api], { preferredTitles: ['Backend Developer'] })).toBe('7d');
+    expect(decide([{ ...api, days_ago: 0 }, recent], { preferredTitles: ['Backend Developer'] })).toBe('today');
+  });
+
+  test('a missing resume score keeps the original empty-day fallback', () => {
+    expect(decide([row('today'), row('older', { days_ago: 3 })])).toBe('today');
+    expect(decide([row('older', { days_ago: 3 })])).toBe('7d');
+  });
+});
+
+test('distinct eligible application links stay visible while tracking variants fold', () => {
+  const fit = { score_version: 'fit-v2.14', eligibility: 'eligible' } as const;
+  const original = row('first', { fit });
+  const sibling = row('other', { fit, possible_duplicate_of: 'first' });
+  const copy = row('copy', { fit, possible_duplicate_of: 'first',
+    apply_link: original.apply_link + '?utm_source=example' });
+  const result = selectForYouJobs([original, sibling, copy], filters({ collapseReposts: true }));
+  expect(result.visibleJobs.map(j => j.job_id).sort()).toEqual(['first', 'other']);
+  expect(result.repostsFolded).toBe(1);
+  expect(result.recencyCounts.today).toBe(2);
+});

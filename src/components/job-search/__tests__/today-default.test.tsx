@@ -15,6 +15,7 @@ vi.mock('@/hooks/useJobTitles', () => ({ useJobTitles: () => ({
 vi.mock('@/hooks/useCombinedJobs', () => ({
   loadCombinedPrefs: () => ({}), saveCombinedPrefs: vi.fn(),
   useCombinedJobs: () => ({ jobs: state.jobs, ready: true, loading: state.loading, hasResult: true,
+    lastScanTitles: ['Backend Engineer'], titles: ['Data Analyst'],
     canSearch: true, resumeSkillCount: 5, progress: { done: 3, total: 3 },
     states: { workday: {}, careers: {}, mncs: {} }, run: vi.fn(), builtAt: 1 }),
 }));
@@ -83,4 +84,19 @@ test('a partial scan waits and an explicit date wins while loading', async () =>
   act(() => feed.setSearch('Role'));
   expect(feed.recency).toBe('today');
   expect(feed.visibleJobs).toEqual([]);
+});
+
+test('a different specialty today does not block the scanned role this week', async () => {
+  const fit = { score_version: 'fit-v2.14', eligibility: 'eligible',
+    role_alignment: { tier: 'same_family' } } as const;
+  state.jobs = [
+    { ...rows(1, 0, 'today')[0], title: 'Frontend Engineer', fit },
+    { ...rows(1, 3, 'recent')[0], title: 'Back-end Engineer II', fit },
+  ];
+  mount();
+  await waitFor(() => expect(feed.recency).toBe('7d'));
+  expect(feed.visibleJobs.map(j => j.job_id)).toContain('recent0');
+  expect(feed.recencyCounts.today).toBe(1);
+  act(() => feed.setRecency('today'));
+  expect(feed.visibleJobs.map(j => j.job_id)).toEqual(['today0']);
 });

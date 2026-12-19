@@ -12,7 +12,7 @@ import { useJobTitles, type ResumeTitleSync } from '@/hooks/useJobTitles';
 import { applyUrlKey, SENIORITY_LEVELS, type SeniorityLevel } from '@/lib/careerJobs';
 import { useSavedJobs } from '@/hooks/useSavedJobTabCounts';
 import { HIDDEN_JOBS_CHANGED, loadHiddenJobIds, persistHiddenJobId, unhideJobId } from '@/lib/hiddenJobs';
-import { initialRecency, isNewSince, selectForYouJobs } from '@/lib/forYouSelection';
+import { isNewSince, selectForYouJobs } from '@/lib/forYouSelection';
 import { ANYWHERE } from '@/lib/places';
 import { isPassedOverIn, loadImpressions } from '@/lib/boardImpressions';
 import { DescriptionLevelContext } from '@/hooks/useJobDescription';
@@ -362,20 +362,22 @@ export function CombinedJobsProvider({ children }: { children: React.ReactNode }
   const jobs = useMemo(() => descriptions.size ? feed.jobs.map((job) =>
     withDescriptionLevel(job, descriptions.get(JSON.stringify([job.job_id, job.apply_link || '']))),
   ) : feed.jobs, [descriptions, feed.jobs]);
+  const preferredTitles = feed.lastScanTitles?.length ? feed.lastScanTitles
+    : feed.titles?.length ? feed.titles : feed.resumeTitles;
   const selection = useMemo(() => selectForYouJobs(jobs, {
-    recency, search, seniorityLevels, includeUnknown, minScore, sponsorFilter, showApplied, sortBy,
+    preferredTitles, recency, search, seniorityLevels, includeUnknown, minScore, sponsorFilter, showApplied, sortBy,
     hiddenJobIds, getJobStatus, showWeaker, seenThrough, newOnly, isPassedOver,
     companies, collapseReposts, place,
-  }), [jobs, recency, search, seniorityLevels, includeUnknown, minScore, sponsorFilter,
+  }), [jobs, preferredTitles, recency, search, seniorityLevels, includeUnknown, minScore, sponsorFilter,
     showApplied, sortBy, hiddenJobIds, getJobStatus, showWeaker, seenThrough, newOnly,
     isPassedOver, companies, collapseReposts, place]);
 
   useEffect(() => {
     if (chosenRecency !== null || !started || !feed.ready || !feed.hasResult ||
         feed.loading || feed.refreshing || loadingSaved) return;
-    setRecency((choice) => choice ?? initialRecency(selection.recencyCounts));
+    setRecency((choice) => choice ?? selection.initialRecency);
   }, [chosenRecency, started, feed.ready, feed.hasResult, feed.loading, feed.refreshing,
-    loadingSaved, selection.recencyCounts]);
+    loadingSaved, selection.initialRecency]);
 
   const ensureStarted = useCallback(() => setStarted(true), []);
 
