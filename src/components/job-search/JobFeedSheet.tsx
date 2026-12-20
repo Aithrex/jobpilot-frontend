@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { ArrowRight, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -12,7 +12,6 @@ import {
 } from '@/components/ui/sheet';
 import { useCombinedJobsCtx } from '@/components/job-search/CombinedJobsProvider';
 import { CompanyFilterList } from '@/components/job-search/CompanyFilter';
-import { whereSummary } from '@/components/job-search/JobSearchBar';
 import { ExperienceLevelList } from '@/components/job-search/ExperienceLevelPicker';
 import {
   EditorHeading,
@@ -45,9 +44,7 @@ function Section({ children }: { children: ReactNode }) {
  * a time from the bar, and this sheet is what "Change search and filters"
  * opens from an empty board.
  *
- * Order follows how a search is built: what and where first (they change what
- * is searched and need Search), then the filters that only narrow the list
- * and apply as you tap.
+ * Only a new title list needs Search. Other filters apply as you tap.
  */
 export function JobFeedSheet() {
   const {
@@ -69,26 +66,10 @@ export function JobFeedSheet() {
     repostsFolded,
     visibleJobs,
     titlesPending,
-    country,
-    region,
-    city,
-    remoteOnly,
+    titleDraft,
   } = useCombinedJobsCtx();
 
-  // Titles and place change WHAT is searched; every other control only
-  // narrows the list and has already applied. So the sheet's one button says
-  // "Search" only when there is a new search to run, and otherwise just shows
-  // the list.
-  // A place filters the board at once (the board holds every country), so
-  // titles are the only search.
-  const scanKey = '';
-  const whereAtOpen = useRef(scanKey);
-  useEffect(() => {
-    if (customizeOpen) whereAtOpen.current = scanKey;
-    // Only when the sheet opens: later edits are what we compare against.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [customizeOpen]);
-  const searchChanged = titlesPending || scanKey !== whereAtOpen.current;
+  const searchChanged = titlesPending || !!titleDraft.trim();
 
   const roleCount = jobs.length;
   const statusLine = useMemo(() => {
@@ -203,7 +184,7 @@ export function JobFeedSheet() {
           </Button>
           <span className="ml-auto" />
           {/* ONE action. Filters apply as they are tapped, so it shows the
-              list; after a change to the titles or the place it runs that
+              list; after a change to the titles it runs that
               search instead. */}
           {searchChanged ? (
             <SearchAction onDone={() => setCustomizeOpen(false)} />

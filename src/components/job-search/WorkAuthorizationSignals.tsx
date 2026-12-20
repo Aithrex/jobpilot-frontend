@@ -120,7 +120,7 @@ export function EmployerSponsorshipBadge({
   }
   if (!hasSponsorshipEvidence(signal)) return null;
 
-  const count = signal.similar_role_approvals as number;
+  const count = signal.similar_role_approvals;
   const people = `${formatCount(count)} ${count === 1 ? 'person' : 'people'}`;
   // Never the field name. `hasSponsorshipEvidence` has already refused to
   // render anything this returns null for.

@@ -28,6 +28,13 @@ function rolePhrase(title: string): string {
     .replace(/\b(backend|frontend|fullstack) (?:developer|engineer)\b/g, '$1 software engineer');
 }
 
+function searchText(value: string): string {
+  return value.toLowerCase()
+    .replace(/\b(front|back)[ -]+end\b/g, '$1end')
+    .replace(/\bfull[ -]+stack\b/g, 'fullstack')
+    .replace(/[-–—/]+/g, ' ');
+}
+
 function openingDate(today: WorkdayJob[], week: WorkdayJob[], titles: readonly string[]): WorkdayRecency {
   if (!today.length) return week.length ? '7d' : 'today';
   const phrases = titles.map(rolePhrase).filter(t => t && !genericRole.test(t));
@@ -85,9 +92,13 @@ export interface CompanyFacet {
   count: number;
 }
 
-/** The key a company is filtered by: its display name, case-folded. */
-export function companyKeyOf(job: Pick<WorkdayJob, 'company'>): string {
+function companyNameKey(job: Pick<WorkdayJob, 'company'>): string {
   return (job.company || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+/** Prefer proven board ownership. Older and live-crawled cards only have a name. */
+export function companyKeyOf(job: Pick<WorkdayJob, 'company' | 'canonical_employer_id'>): string {
+  return job.canonical_employer_id || companyNameKey(job);
 }
 
 /** A card the board folds under an earlier card as a likely repost. */
@@ -140,7 +151,12 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
   const newOnly = !!filters.newOnly && !!seenThrough;
   const recencyWindow = RECENCY_OPTIONS.find((option) => option.key === recency) ?? RECENCY_OPTIONS[0];
   // Postel: a pasted 'data   analyst' or a stray double space still matches.
-  const query = search.trim().replace(/\s+/g, ' ').toLowerCase();
+  const words = searchText(search).split(/\s+/).filter(Boolean);
+  const matchesSearch = (job: WorkdayJob) => {
+    if (!words.length) return true;
+    const text = searchText(jobTitleOf(job) + ' ' + (job.company || ''));
+    return words.every(word => text.includes(word));
+  };
   const isApplied = (job: WorkdayJob) =>
     isAppliedPipelineStatus(getJobStatus(job.job_id, job.apply_link));
   const isNew = (job: WorkdayJob) => isNewSince(job, seenThrough);
@@ -151,7 +167,7 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
   const placeOn = !!place;
   const beforeCompany = jobs.filter((job) =>
     (!placeOn || inPlace(job, place!)) &&
-    (!query || `${job.title} ${job.company}`.replace(/\s+/g, ' ').toLowerCase().includes(query)) &&
+    matchesSearch(job) &&
     (!minScore || (job.match_score ?? 0) >= minScore) &&
     (sponsorFilter !== 'friendly' || job.sponsorship !== 'refused') &&
     (sponsorFilter !== 'proven' || job.sponsorship === 'likely') &&
@@ -161,8 +177,14 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
   const atLevel = (job: WorkdayJob, levels = seniorityLevels) =>
     (includeUnknown || seniorityViewOf(job) !== 'unknown') && matchesSeniorityLevels(job, levels);
   const companyFilterOn = !!companies && companies.size > 0;
+  // Existing browser preferences were saved by display name. Keep them
+  // selected and removable until the user clears the old selection.
+  const facetKey = (job: WorkdayJob) => {
+    const name = companyNameKey(job);
+    return companies?.has(name) ? name : companyKeyOf(job);
+  };
   const eligible = companyFilterOn
-    ? beforeCompany.filter((job) => companies!.has(companyKeyOf(job)))
+    ? beforeCompany.filter((job) => companies!.has(facetKey(job)))
     : beforeCompany;
 
   const foldReposts = (rows: WorkdayJob[]) => {
@@ -242,7 +264,7 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
     : current.shown;
   const byCompany = new Map<string, CompanyFacet>();
   for (const job of facetRows) {
-    const key = companyKeyOf(job);
+    const key = facetKey(job);
     if (!key) continue;
     const prev = byCompany.get(key);
     if (prev) prev.count += 1;
@@ -259,7 +281,11 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
   // A ticked company the window no longer holds stays listed (at 0), so it
   // can always be unticked.
   for (const key of companies ?? []) {
-    if (!byCompany.has(key)) byCompany.set(key, { key, name: key, type: 'unknown', basis: '', count: 0 });
+    if (byCompany.has(key)) continue;
+    const name = /^emp_[0-9a-f]{12}$/i.test(key)
+      ? jobs.find(job => job.canonical_employer_id === key)?.company || 'Unavailable company'
+      : key;
+    byCompany.set(key, { key, name, type: 'unknown', basis: '', count: 0 });
   }
   const companyFacets = [...byCompany.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 

@@ -1,7 +1,7 @@
 /**
  * The application tracker.
  *
- * Four numbers say how the search is going. Under them, three views: To do
+ * Four shortcuts open the current stages. Under them, three views: To do
  * (the handful of things that want a decision), Applications (everything, by
  * stage) and Insights (the same data as charts). The selected application
  * opens beside the list on the right; below `xl` that pane becomes a sheet.
@@ -11,7 +11,7 @@ import { Link } from 'react-router-dom';
 import { ClipboardList, X } from 'lucide-react';
 import { toast } from 'sonner';
 
-import type { ApplicationStatus } from '@/types/resume';
+import type { ApplicationStatus, TailoringRecord } from '@/types/resume';
 import type { GmailOutcome } from '@/types/gmail';
 import { Button } from '@/components/ui/button';
 import { confirmAction } from '@/components/ui/confirm';
@@ -28,16 +28,26 @@ import { ShareJob } from '@/components/job-search/ShareJob';
 import FocusView from './FocusView';
 import InsightsView from './InsightsView';
 import StageRail from './StageRail';
+import CurrentStages from './CurrentStages';
 import JourneyStrip, { type JourneyTarget } from './JourneyStrip';
 import Celebration, { type CelebrationSignal } from './Celebration';
 import TrackerToolbar from './TrackerToolbar';
 import { presetRange, statusKeyOf, type DatePreset } from './trackerConfig';
-import { computeInsights } from './trackerInsights';
+import { computeInsights, gotReply, reachedInterview, reachedOffer, waitingDays, wasApplied } from './trackerInsights';
 import { focusCount, viewRecords, type TrackerView } from './trackerScopes';
 import { useMediaQuery } from './useMediaQuery';
 import { useTrackerData, type ApplicationPatch } from './useTrackerData';
 import { titleOf } from './trackerUtils';
 import { downloadApplicationsCsv } from './trackerExport';
+
+type Milestone = Exclude<JourneyTarget, 'insights' | 'recent'>;
+const milestones: Record<Milestone, { label: string; match: (row: TailoringRecord) => boolean }> = {
+  applied: { label: 'All sent', match: wasApplied },
+  replied: { label: 'Heard back', match: row => wasApplied(row) && gotReply(row) },
+  interviewing: { label: 'Reached interview', match: row => wasApplied(row) && reachedInterview(row) },
+  offer: { label: 'Reached offer', match: row => wasApplied(row) && reachedOffer(row) },
+  waiting: { label: 'Awaiting a reply', match: row => waitingDays(row) !== null },
+};
 
 export default function TrackerPage() {
   const {
@@ -58,6 +68,7 @@ export default function TrackerPage() {
   } = useTrackerData();
 
   const [view, setView] = useState<TrackerView>('todo');
+  const [milestone, setMilestone] = useState<Milestone | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<Set<ApplicationStatus>>(new Set());
   const [datePreset, setDatePreset] = useState<DatePreset>('all');
@@ -88,7 +99,7 @@ export default function TrackerPage() {
     [datePreset, customFrom, customTo],
   );
 
-  const filtered = useMemo(() => {
+  const matching = useMemo(() => {
     const q = search.trim().toLowerCase();
     return records.filter((r) => {
       if (q) {
@@ -97,7 +108,6 @@ export default function TrackerPage() {
         } ${r.application?.recruiter_company || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
-      if (statusFilter.size && !statusFilter.has(statusKeyOf(r.application?.status))) return false;
       if (dateRange) {
         // Never applied means it cannot belong to "what I applied to that day".
         const day = appliedDayOf(r.application);
@@ -105,20 +115,29 @@ export default function TrackerPage() {
       }
       return true;
     });
-  }, [records, search, statusFilter, dateRange]);
+  }, [records, search, dateRange]);
 
+  // Stage shortcuts are facets of the same text and date search. Selecting
+  // one must not collapse the other three counts to zero.
+  const filtered = useMemo(() => matching.filter(row =>
+    (!milestone || milestones[milestone].match(row)) &&
+    (!statusFilter.size || statusFilter.has(statusKeyOf(row.application?.status))),
+  ), [matching, milestone, statusFilter]);
+
+  const filtersActive = !!milestone || statusFilter.size > 0 || !!dateRange || !!search.trim();
   const listed = useMemo(() => viewRecords(filtered, view), [filtered, view]);
 
   /** The numbers always describe everything tracked, whatever is filtered. */
   const insights = useMemo(() => computeInsights(records), [records]);
 
-  /** Tab counts use the same search/date/stage filters as the rows. */
+  // To do clears the stage filter when opened. Pending inbox decisions
+  // remain visible even when an application search returns nothing.
   const viewCounts = useMemo(
     () => ({
-      todo: focusCount(filtered) + suggestions.length,
+      todo: focusCount(matching) + suggestions.length,
       applications: filtered.length,
     }),
-    [filtered, suggestions.length],
+    [matching, filtered, suggestions.length],
   );
 
   const selected = useMemo(
@@ -126,16 +145,27 @@ export default function TrackerPage() {
     [records, selectedId],
   );
 
-  const filtersActive = statusFilter.size > 0 || !!dateRange || !!search.trim();
   const clearFilters = useCallback(() => {
     setSearch('');
+    setMilestone(null);
+    setSelectedId(null);
     setStatusFilter(new Set());
     setDatePreset('all');
     setCustomFrom('');
     setCustomTo('');
   }, []);
 
+  const selectStage = (key: ApplicationStatus) => {
+    setSelectedId(null);
+    setView('applications');
+    setMilestone(null);
+    setStatusFilter(statusFilter.has(key) && statusFilter.size === 1 ? new Set() : new Set([key]));
+  };
+
   const toggleStatus = useCallback((key: ApplicationStatus) => {
+    setSelectedId(null);
+    setView('applications');
+    setMilestone(null);
     setStatusFilter((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
@@ -153,12 +183,12 @@ export default function TrackerPage() {
         return;
       }
       setView('applications');
-      if (target === 'recent') setDatePreset('7d');
-      if (target === 'interviewing') setStatusFilter(new Set<ApplicationStatus>(['interviewing']));
-      if (target === 'waiting') setStatusFilter(new Set<ApplicationStatus>(['applied']));
-      if (target === 'offer') setStatusFilter(new Set<ApplicationStatus>(['offer']));
-      if (target === 'replied')
-        setStatusFilter(new Set<ApplicationStatus>(['interviewing', 'offer', 'rejected']));
+      if (target === 'recent') {
+        setDatePreset('7d');
+        setMilestone('applied');
+      } else {
+        setMilestone(target);
+      }
     },
     [clearFilters],
   );
@@ -205,8 +235,7 @@ export default function TrackerPage() {
   }, [refetchSilent, reloadSuggestions]);
 
   /** Close out everything that has waited past the point a reply is likely. */
-  const closeStale = useCallback(async () => {
-    const ids = insights.staleIds;
+  const closeStale = useCallback(async (ids: string[]) => {
     if (!ids.length) return;
     const confirmed = await confirmAction({
       title: `Mark ${ids.length} ${ids.length === 1 ? 'application' : 'applications'} as no response?`,
@@ -226,22 +255,12 @@ export default function TrackerPage() {
         `${failed} could not be saved. Try again in a moment.`,
       );
     }
-  }, [insights.staleIds, setStatusForMany]);
+  }, [setStatusForMany]);
 
-  /**
-   * One box above the list: how the search is going, then the inbox
-   * connection.
-   */
   const header = (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
-        <p className="text-body-sm text-muted-foreground">Found a job outside Aspirely? Help others find it too.</p>
-        <ShareJob />
-      </div>
+      {!loading && !records.length && <div className="flex justify-end"><ShareJob /></div>}
       <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card shadow-soft">
-        {!loading && !loadError && records.length > 0 && (
-          <JourneyStrip insights={insights} onOpen={openSummary} />
-        )}
         <GmailIntegration onSyncComplete={handleSyncComplete} showReviewQueue={false} inline />
       </div>
       <GmailReviewLoadError error={suggestionsError} onRetry={() => void reloadSuggestions()} />
@@ -345,14 +364,24 @@ export default function TrackerPage() {
       onPatch={handlePatch}
       onNoResponse={(id) => void setStatus(id, 'ghosted')}
       onDismissFollowUp={(id) => void dismissFollowUp(id)}
-      onCloseStale={() => void closeStale()}
+      onCloseStale={(ids) => void closeStale(ids)}
       closing={bulkBusy}
-      onShowAll={() => setView('applications')}
+      onShowAll={() => { clearFilters(); setView('applications'); }}
     />
   );
 
   return (
     <div className="flex flex-col gap-4">
+      {view !== 'insights' && (
+        <section className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-body font-semibold">Current stage</h2>
+            <ShareJob />
+          </div>
+          <CurrentStages records={matching} selected={statusFilter} onSelect={selectStage} />
+        </section>
+      )}
+
       {header}
       {loadError && (
         <p role="alert" className="text-body-sm text-destructive">
@@ -368,14 +397,21 @@ export default function TrackerPage() {
       )}
       <TrackerToolbar
         view={view}
-        onViewChange={setView}
+        onViewChange={(next) => {
+          setSelectedId(null);
+          if (next === 'todo') {
+            setStatusFilter(new Set());
+            setMilestone(null);
+          }
+          setView(next);
+        }}
         viewCounts={viewCounts}
         search={search}
-        onSearchChange={setSearch}
+        onSearchChange={(value) => { setSelectedId(null); setSearch(value); }}
         statusFilter={statusFilter}
         onToggleStatus={toggleStatus}
         datePreset={datePreset}
-        onDatePresetChange={setDatePreset}
+        onDatePresetChange={(preset) => { setSelectedId(null); setDatePreset(preset); }}
         customFrom={customFrom}
         onCustomFromChange={setCustomFrom}
         customTo={customTo}
@@ -384,16 +420,29 @@ export default function TrackerPage() {
         filtersActive={filtersActive}
         onClearFilters={clearFilters}
         resultCount={listed.length}
+        milestone={milestone ? milestones[milestone].label : undefined}
         onExport={() => downloadApplicationsCsv(listed)}
         exportDisabled={!listed.length}
       />
 
       {view === 'insights' ? (
-        <InsightsView
-          insights={insights}
-          onCloseStale={() => void closeStale()}
-          closing={bulkBusy}
-        />
+        <>
+          <div className="space-y-2">
+            <h2 className="text-body font-semibold">All-time milestones</h2>
+            <p className="text-body-sm text-muted-foreground">
+              Each application counts at every stage it reached, even if it later closed.
+              Select a milestone to see those applications.
+            </p>
+            <div className="overflow-hidden rounded-xl border border-border bg-card">
+              <JourneyStrip insights={insights} onOpen={openSummary} />
+            </div>
+          </div>
+          <InsightsView
+            insights={insights}
+            onCloseStale={() => void closeStale(insights.staleIds)}
+            closing={bulkBusy}
+          />
+        </>
       ) : (
         <div className="flex items-start gap-6">
           <div className="min-w-0 flex-1 space-y-4">
@@ -431,15 +480,14 @@ export default function TrackerPage() {
                 {view === 'todo' && suggestions.length > 0 && todo}
                 <div className="rounded-xl border border-dashed border-border p-10 text-center">
                   <p className="text-body text-foreground">Nothing matches those filters.</p>
-                  <Button variant="ghost" size="sm" className="mt-2" onClick={clearFilters}>
-                    Clear filters
-                  </Button>
+                  <p className="mt-1 text-body-sm text-muted-foreground">Try another stage or clear the filters above.</p>
                 </div>
               </>
             ) : view === 'todo' ? (
               todo
             ) : (
               <StageRail
+                showMatches={!!milestone || !!search.trim() || !!statusFilter.size}
                 records={listed}
                 selectedId={selectedId}
                 savingId={savingId}

@@ -12,7 +12,7 @@ import { toast } from 'sonner';
 
 import { apiService } from '@/lib/api';
 import { notifyError } from '@/lib/notify';
-import type { GmailAccessOverview, GmailAccessRow } from '@/types/gmail';
+import type { GmailAccessOverview, GmailAccessRow, GmailTesterPreview } from '@/types/gmail';
 
 const BTN =
   'rounded-lg border border-border px-2.5 py-1.5 text-label font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50';
@@ -30,6 +30,114 @@ function when(iso: string | null): string {
         hour: '2-digit',
         minute: '2-digit',
       });
+}
+
+/** Keep both lists in memory only. Nothing is approved or sent on preview or copy. */
+function TesterPreview() {
+  const [existing, setExisting] = useState('');
+  const [used, setUsed] = useState('');
+  const [pending, setPending] = useState(false);
+  const [preview, setPreview] = useState<GmailTesterPreview | null>(null);
+  const [error, setError] = useState('');
+  const ready = used !== '' && (Number(used) === 0 || !!existing.trim());
+
+  function reset() {
+    setError('');
+    setPreview(null);
+  }
+
+  async function compare(event: React.FormEvent) {
+    event.preventDefault();
+    if (!ready || pending) return;
+    setPending(true);
+    reset();
+    try {
+      const resp = await apiService.previewAdminGmailTesters({ existing, used: Number(used) });
+      if (resp.data) setPreview(resp.data);
+      else setError(resp.status === 400
+        ? 'Check the addresses and quota used. Paste only emails separated by commas or new lines.'
+        : 'Could not compare testers. Refresh the page and try again.');
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function copyBatch(addresses: string[]) {
+    try {
+      await navigator.clipboard.writeText(addresses.join(','));
+      toast.success('Copied for Google Cloud. No accounts changed.');
+    } catch {
+      setError('Could not use the clipboard. Select the addresses and copy them manually.');
+    }
+  }
+
+  return (
+    <section className="space-y-3 rounded-xl border border-border bg-card p-4">
+      <h3 className="text-body font-semibold text-foreground">Compare registered users</h3>
+      <p className="text-body-sm text-muted-foreground">
+        Open Google Auth Platform → Audience → Test users for the Gmail client.
+        Paste the current list and enter the quota used. Use 0 for an empty list.
+      </p>
+      <form onSubmit={compare} autoComplete="off">
+        <fieldset disabled={pending} className="grid gap-3 sm:grid-cols-[1fr_12rem]">
+          <label className="text-label font-medium">
+            Current Google testers
+            <textarea
+              className="mt-1 block w-full rounded-lg border border-input bg-background p-2 font-normal"
+              rows={3}
+              maxLength={32000}
+              spellCheck={false}
+              placeholder="One email per line or separated by commas"
+              value={existing}
+              onChange={(event) => { reset(); setExisting(event.target.value); }}
+            />
+          </label>
+          <label className="text-label font-medium">
+            Quota used in Google Cloud
+            <input
+              type="number" required min={0} max={100} step={1}
+              className="mt-1 block h-10 w-full rounded-lg border border-input bg-background px-2"
+              value={used}
+              onChange={(event) => { reset(); setUsed(event.target.value); }}
+            />
+          </label>
+          <div className="flex flex-wrap gap-2 sm:col-span-2">
+            <button type="submit" className={PRIMARY} disabled={!ready || pending}>
+              {pending ? 'Comparing…' : 'Preview additions'}
+            </button>
+            <button type="button" className={BTN} onClick={() => { reset(); setExisting(''); setUsed(''); }}>
+              Clear
+            </button>
+          </div>
+        </fieldset>
+      </form>
+      <p className="text-label text-muted-foreground">
+        Verified Gmail or Google sign-in addresses only. Requests come first. Previewing sends no email and saves no list.
+      </p>
+      {error && <p role="alert" className="text-label text-destructive">{error}</p>}
+      {preview && (
+        <div className="space-y-2 border-t border-border pt-3 text-body-sm">
+          <p role="status" className="font-medium">
+            {preview.known_or_consumed >= preview.limit ? 'No places left. ' : ''}
+            {preview.addresses.length} ready · {preview.deferred} over quota · {preview.custom_domains_held} other domains · {preview.alternate_requests_held} alternate addresses
+          </p>
+          {preview.addresses.length > 0 && (
+            <>
+              <ul aria-label="New testers" className="max-h-48 overflow-y-auto break-all rounded-lg bg-muted/60 p-3">
+                {preview.addresses.map((address) => <li key={address}>{address}</li>)}
+              </ul>
+              <button type="button" className={BTN} onClick={() => void copyBatch(preview.addresses)}>
+                Copy {preview.addresses.length} {preview.addresses.length === 1 ? 'address' : 'addresses'}
+              </button>
+              <p className="text-label text-muted-foreground">
+                Add these in Google Cloud first. Only mark confirmed requests as added below to email those users.
+              </p>
+            </>
+          )}
+        </div>
+      )}
+    </section>
+  );
 }
 
 export function GmailAccessPanel() {
@@ -104,6 +212,43 @@ export function GmailAccessPanel() {
     );
   }
 
+  if (overview.consent_mode !== 'testing') {
+    const health = overview.connections;
+    return (
+      <section className="space-y-4">
+        <div>
+          <h3 className="font-semibold text-foreground">Gmail in production</h3>
+          <p className="mt-1 text-body-sm text-muted-foreground">
+            {overview.connect_is_offered === false
+              ? 'New connections are disabled. Check the Gmail OAuth settings.'
+              : 'Users connect directly through Google.'}
+            {overview.auto_sync?.enabled
+              ? ` Automatic checks every ${overview.auto_sync.interval_hours}h.`
+              : overview.auto_sync ? ' Automatic checks are off.' : ''}
+          </p>
+        </div>
+        {health ? (
+          <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {[
+              ['Connected mailboxes', health.total],
+              ['Need reconnect', health.needs_reconnect],
+              ['No completed scan', health.never_finished_a_scan],
+              ['Scan unfinished', health.scan_unfinished],
+            ].map(([label, count]) => (
+              <div key={label} className="rounded-xl border border-border bg-card p-4">
+                <dt className="text-label text-muted-foreground">{label}</dt>
+                <dd className="mt-1 text-xl font-semibold tabular-nums">{count}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : <p className="text-body-sm text-muted-foreground">Connection counts unavailable.</p>}
+        <p className="text-body-sm text-muted-foreground">
+          For Google access blocks, check the Gmail client's OAuth user limit and the verification status of gmail.readonly in Google Auth Platform.
+        </p>
+      </section>
+    );
+  }
+
   const left = Math.max(0, overview.limit - overview.used);
   const open = overview.gate === 'open';
 
@@ -111,28 +256,26 @@ export function GmailAccessPanel() {
     <div className="space-y-6">
       <section className="rounded-xl border border-border bg-card p-4">
         <p className="text-body font-semibold text-foreground">
-          {overview.used} of {overview.limit} places used · {left} left
+          {overview.used} testers known to Aspirely · {overview.limit} limit
         </p>
         <p className="mt-1 text-body-sm text-muted-foreground">
           {open
             ? 'Gmail connect is open to everyone, so nobody has to ask. This list is kept for the record.'
-            : 'Google lets only listed accounts connect while the consent screen is in Testing, and the list holds 100. People ask here first, so nobody is sent to a Google page that blocks them.'}
+            : 'Check the actual quota in Google Cloud. Aspirely only counts recorded approvals and connected mailboxes.'}
         </p>
-        {!open && (
-          <ol className="mt-3 list-decimal space-y-1 pl-5 text-body-sm text-foreground">
-            <li>Copy the address.</li>
-            <li>
-              In Google Cloud open Google Auth Platform, then Audience, then Test users, and add it.
-            </li>
-            <li>Press Mark as added here. The person is emailed and can connect.</li>
-          </ol>
-        )}
       </section>
+
+      <TesterPreview key={JSON.stringify([overview.used, overview.pending.length])} />
 
       <section>
         <h3 className="text-body font-semibold text-foreground">
           Waiting · {overview.pending.length}
         </h3>
+        {overview.pending.length > 0 && (
+          <p className="mt-1 text-body-sm text-muted-foreground">
+            Add each address in Google Cloud before you mark it as added. This emails the requester.
+          </p>
+        )}
         {overview.pending.length === 0 ? (
           <p className="mt-2 text-body-sm text-muted-foreground">Nobody is waiting.</p>
         ) : (
@@ -161,13 +304,16 @@ export function GmailAccessPanel() {
                     <button
                       type="button"
                       className={PRIMARY}
-                      disabled={busy === key || left === 0}
+                      disabled={busy === key || left === 0 || !row.google_email}
                       title={
                         left === 0
                           ? 'All places are used. Google will not accept another address.'
                           : 'Press this after adding the address at Google'
                       }
-                      onClick={() => void approve({ user_email: row.user_email || undefined }, key)}
+                      onClick={() => void approve({
+                        user_email: row.user_email || undefined,
+                        google_email: row.google_email || undefined,
+                      }, key)}
                     >
                       {busy === key ? 'Saving...' : 'Mark as added'}
                     </button>

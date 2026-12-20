@@ -37,7 +37,6 @@ import { ArrowRight, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { fade } from '@/lib/motion';
-import { Button } from '@/components/ui/button';
 import { toTitleCase } from '@/lib/format';
 import { requestOnboardingOpen } from '@/components/onboarding/onboarding';
 import { apiService } from '@/lib/api';

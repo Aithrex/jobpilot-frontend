@@ -187,7 +187,7 @@ describe('seniority filtering', () => {
     // `seniorityOf(j) === view` comparison meant every staff / director /
     // executive posting matched NO option and vanished under every choice
     // except "Any". They belong under Senior+.
-    for (const band of ['senior', 'staff', 'director', 'executive']) {
+    for (const band of ['senior', 'staff', 'director', 'executive'] as const) {
       expect(matchesSeniority(job({ seniority: band }), 'senior')).toBe(true);
       expect(matchesSeniority(job({ seniority: band }), 'entry')).toBe(false);
     }

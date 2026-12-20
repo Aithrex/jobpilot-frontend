@@ -135,13 +135,13 @@ export default function JourneyStrip({
   const top = Math.max(1, steps[0].value);
 
   return (
-    <section aria-label="How your search is going" className="grid gap-px bg-border lg:grid-cols-[minmax(0,17.5rem)_minmax(0,1fr)_minmax(0,13.5rem)]">
+    <section aria-label="How your search is going" className="grid sm:grid-cols-2 gap-px bg-border xl:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_minmax(0,12rem)]">
       {/* This week, toward a goal; under it the streak and the goal picker. */}
-      <div className="flex items-center gap-3 bg-card px-4 py-3.5">
+      <div className="flex items-center gap-2 bg-card px-3 py-2 sm:gap-3 sm:px-4 sm:py-3">
         <button
           type="button"
           onClick={() => onOpen('recent')}
-          className="press shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="press shrink-0 rounded-full max-sm:scale-75 max-sm:-mx-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           title="Show the applications from the last 7 days"
         >
           <GoalRing sent={sent} goal={goal} />
@@ -151,11 +151,11 @@ export default function JourneyStrip({
             <Count value={sent} />
             <span className="text-body-sm font-medium text-muted-foreground"> / {goal}</span>
           </p>
-          <p className="mt-1 whitespace-nowrap text-caption text-muted-foreground">sent this week</p>
+          <p className="mt-1 whitespace-nowrap text-caption text-muted-foreground">last 7 days</p>
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             {streak >= 2 && (
               <span
-                className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-warning/10 px-2 py-0.5 text-caption-sm font-semibold text-warning"
+                className="inline-flex items-center gap-1 rounded-full bg-warning/10 px-2 py-0.5 text-caption-sm font-semibold text-warning"
                 title={`${streak} weeks in a row with at least one application`}
               >
                 <Flame className="h-3 w-3" aria-hidden />
@@ -185,8 +185,8 @@ export default function JourneyStrip({
 
       {/* The journey: each step's bar is its count; under it, the share of
           the step before that made it here. Two by two on a phone. */}
-      <div className="bg-card px-3 py-3 sm:px-4 sm:py-3.5">
-        <div className="grid grid-cols-2 gap-1.5 sm:flex sm:items-stretch sm:gap-2">
+      <div className="sm:col-span-2 sm:row-start-2 bg-card px-2 py-2 sm:px-4 xl:col-span-1 xl:row-start-auto">
+        <div className="grid grid-cols-2 gap-1 sm:grid-cols-4 sm:gap-2">
           {steps.map((step, i) => {
             const Icon = step.icon;
             const width = Math.max(step.value ? 8 : 0, Math.round((step.value / top) * 100));
@@ -198,10 +198,10 @@ export default function JourneyStrip({
                 type="button"
                 onClick={() => onOpen(step.key)}
                 title={step.hint}
-                className="press group min-w-0 flex-1 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="press group min-w-0 flex-1 rounded-lg px-1 py-1.5 sm:px-2 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span className="flex items-center gap-1.5 text-caption font-medium text-muted-foreground">
-                  <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                  <Icon className="hidden h-3.5 w-3.5 shrink-0 sm:block" aria-hidden />
                   <span className="truncate">{step.label}</span>
                 </span>
                 <span className="mt-1 block font-display text-2xl font-semibold leading-none tabular-nums text-foreground">
@@ -215,7 +215,7 @@ export default function JourneyStrip({
                     transition={{ duration: reduce ? 0 : 0.8, delay: reduce ? 0 : 0.08 * i, ease: EASE_DECELERATE }}
                   />
                 </span>
-                <span className="mt-1 block truncate text-caption-sm text-muted-foreground">
+                <span className="mt-1 block text-caption-sm leading-tight text-muted-foreground">
                   {prev ? `${share ?? 0}% of ${prev.label.toLowerCase()}` : 'sent in all'}
                 </span>
               </button>
@@ -229,9 +229,9 @@ export default function JourneyStrip({
         type="button"
         onClick={() => onOpen('waiting')}
         title="Show the applications nobody has answered yet"
-        className="press flex items-center gap-3 bg-card px-4 py-3.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        className="press flex items-center gap-2 bg-card px-3 py-2 sm:gap-3 sm:px-4 sm:py-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground" aria-hidden>
+        <span className="grid h-8 w-8 sm:h-10 sm:w-10 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground" aria-hidden>
           <Clock3 className="h-5 w-5" />
         </span>
         <span className="min-w-0">

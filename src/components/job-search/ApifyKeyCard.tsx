@@ -9,10 +9,23 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { apiService } from '@/lib/api';
-import type { ApifyKeyStatus } from '@/types/jobs';
+
+// The key endpoints are disabled. Require the host to supply the matching
+// client when it enables the card so no credential is accepted without one.
+interface ApifyKeyStatus {
+  has_key: boolean;
+  masked?: string;
+  updated_at?: string | null;
+}
+
+type KeyResponse = Promise<{ data?: ApifyKeyStatus; error?: string }>;
 
 interface ApifyKeyCardProps {
+  apiService: {
+    getApifyKey(): KeyResponse;
+    setApifyKey(key: string): KeyResponse;
+    deleteApifyKey(): KeyResponse;
+  };
   /** Optional callback when the key status changes - lets the parent
    *  refresh the pipeline UI affordances. */
   onChange?: (status: ApifyKeyStatus) => void;
@@ -20,7 +33,7 @@ interface ApifyKeyCardProps {
   forceOpenSignal?: number;
 }
 
-export function ApifyKeyCard({ onChange, forceOpenSignal }: ApifyKeyCardProps) {
+export function ApifyKeyCard({ apiService, onChange, forceOpenSignal }: ApifyKeyCardProps) {
   const [status, setStatus] = useState<ApifyKeyStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);

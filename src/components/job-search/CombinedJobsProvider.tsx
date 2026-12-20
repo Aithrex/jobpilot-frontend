@@ -11,6 +11,7 @@ import {
 import { useJobTitles, type ResumeTitleSync } from '@/hooks/useJobTitles';
 import { applyUrlKey, SENIORITY_LEVELS, type SeniorityLevel } from '@/lib/careerJobs';
 import { useSavedJobs } from '@/hooks/useSavedJobTabCounts';
+import { savedStatus } from '@/lib/savedJobs';
 import { HIDDEN_JOBS_CHANGED, loadHiddenJobIds, persistHiddenJobId, unhideJobId } from '@/lib/hiddenJobs';
 import { isNewSince, selectForYouJobs } from '@/lib/forYouSelection';
 import { ANYWHERE } from '@/lib/places';
@@ -136,6 +137,9 @@ interface CombinedJobsContextValue extends CombinedJobsController, ReturnType<ty
   lastSyncedAt: number | null;
   secondsUntilNext: number | null;
   sync: (force: boolean) => void;
+  searchQueued: boolean;
+  titleDraft: string;
+  setTitleDraft: (value: string) => void;
   /** The browser is offline; the board waits and catches up after. */
   offline: boolean;
   /** The last refresh failed and is being retried; the list is the last good one. */
@@ -228,19 +232,19 @@ export function CombinedJobsProvider({ children }: { children: React.ReactNode }
   const [country, setCountryState] = useState<string>(
     initialPrefs.country ?? (initialPrefs.usOnly === false ? ANYWHERE : 'US'),
   );
-  const [region, setRegion] = useState<string>(initialPrefs.region ?? initialPrefs.usState ?? '');
+  const [region, setRegion] = useState<string>(country === ANYWHERE ? '' : initialPrefs.region ?? initialPrefs.usState ?? '');
+  const [city, setCity] = useState(country === ANYWHERE ? '' : initialPrefs.city ?? '');
   const setCountry = useCallback((code: string) => {
-    setCountryState((prev) => {
-      if (prev !== code) setRegion('');
-      return code;
-    });
-  }, []);
+    if (country === code) return;
+    setRegion('');
+    setCity('');
+    setCountryState(code);
+  }, [country]);
   // The old switch and state picker, kept as views of the new choice.
   const usOnly = country === 'US';
   const setUsOnly = useCallback((v: boolean) => setCountry(v ? 'US' : ANYWHERE), [setCountry]);
   const usState = usOnly ? region : '';
   const setUsState = setRegion;
-  const [city, setCity] = useState(initialPrefs.city ?? '');
   // Place is a filter on the stored board, not a scan parameter (see
   // `scanLocation` below and src/lib/places.ts).
   const [remoteOnly, setRemoteOnlyState] = useState(initialPrefs.remoteOnly ?? false);
@@ -249,9 +253,14 @@ export function CombinedJobsProvider({ children }: { children: React.ReactNode }
   const [location, setLocation] = useState(initialPrefs.location ?? '');
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const [titleDraft, setTitleDraft] = useState('');
+  const [searchQueued, setSearchQueued] = useState(false);
   // Null distinguishes an untouched date filter from an explicit Today.
   const [chosenRecency, setRecency] = useState<WorkdayRecency | null>(null);
-  const recency = chosenRecency ?? 'today';
+  const [defaultRecency, setDefaultRecency] = useState<WorkdayRecency>('today');
+  const recency = chosenRecency ?? defaultRecency;
+  const datedSearch = useRef<string | null>(null);
+  const scannedTitlesKey = JSON.stringify(feed.lastScanTitles ?? []);
   // Opens on the candidate's OWN levels. It opened on every level until
   // 2026-10-02, and every current user is early-career: a zero-year user's
   // first screen held an architect role and two executive ones.
@@ -346,9 +355,10 @@ export function CombinedJobsProvider({ children }: { children: React.ReactNode }
     const ids = new Map<string, string>();
     const urls = new Map<string, string>();
     for (const saved of savedJobs ?? []) {
-      ids.set(saved.job_id, saved.status);
+      const status = savedStatus(saved);
+      ids.set(saved.job_id, status);
       const key = applyUrlKey(saved.job_data?.apply_link);
-      if (key && !urls.has(key)) urls.set(key, saved.status);
+      if (key && !urls.has(key)) urls.set(key, status);
     }
     return { ids, urls };
   }, [savedJobs]);
@@ -373,16 +383,19 @@ export function CombinedJobsProvider({ children }: { children: React.ReactNode }
     isPassedOver, companies, collapseReposts, place]);
 
   useEffect(() => {
-    if (chosenRecency !== null || !started || !feed.ready || !feed.hasResult ||
+    if (chosenRecency !== null || datedSearch.current === scannedTitlesKey ||
+        !started || !feed.ready || !feed.hasResult ||
         feed.loading || feed.refreshing || loadingSaved) return;
-    setRecency((choice) => choice ?? selection.initialRecency);
-  }, [chosenRecency, started, feed.ready, feed.hasResult, feed.loading, feed.refreshing,
+    datedSearch.current = scannedTitlesKey;
+    setDefaultRecency(selection.initialRecency);
+  }, [chosenRecency, scannedTitlesKey, started, feed.ready, feed.hasResult, feed.loading, feed.refreshing,
     loadingSaved, selection.initialRecency]);
 
   const ensureStarted = useCallback(() => setStarted(true), []);
 
   const resetScope = useCallback(() => {
     setCountry('US');
+    setRegion('');
     setCity('');
     setLocation('');
     setRemoteOnly(false);
@@ -410,10 +423,10 @@ export function CombinedJobsProvider({ children }: { children: React.ReactNode }
     // "Today" / "Yesterday" are the viewer's calendar days: re-scan just past
     // local midnight rather than up to 30 minutes later.
     refreshOnNewDay: true,
-    isBusy: feed.loading,
+    isBusy: feed.loading || feed.refreshing,
     onSync: async (force, reason) => {
       const outcome = await feed.run(force, BOARD_SCAN, reason);
-      if (outcome !== 'error') broadcastRefreshed();
+      if (outcome === 'ok') broadcastRefreshed();
       return outcome;
     },
   });
@@ -456,12 +469,23 @@ export function CombinedJobsProvider({ children }: { children: React.ReactNode }
   // re-scan a feed that already ran on the old titles instead of leaving
   // "Title changes need Search" for the seeker to notice.
   const seenRevision = useRef(syncRevision);
-  const { sync } = autoSync;
+  // Let edits made by the same click reach the shared title store before
+  // starting the search. Coalesce requests while a scan or snapshot is busy.
+  const { sync: startSync } = autoSync;
+  const sync = useCallback((force: boolean) => {
+    if (force) setSearchQueued(true);
+    else startSync(false);
+  }, [startSync]);
+  useEffect(() => {
+    if (!searchQueued || feed.loading || feed.refreshing || !feed.ready) return;
+    setSearchQueued(false);
+    if (feed.canSearch) startSync(true);
+  }, [searchQueued, feed.loading, feed.refreshing, feed.ready, feed.canSearch, startSync]);
   useEffect(() => {
     if (syncRevision === seenRevision.current) return;
     seenRevision.current = syncRevision;
-    if (feed.hasResult) sync(true);
-  }, [syncRevision, feed.hasResult, sync]);
+    if (feed.hasResult || feed.loading) sync(true);
+  }, [syncRevision, feed.hasResult, feed.loading, sync]);
   // "Today" is the viewer's calendar day. When the zone moves - travel, a DST
   // switch, or a zone pinned in Settings - the feed re-fetches at once rather
   // than showing the old zone's days until the next 30-minute tick.
@@ -501,7 +525,10 @@ export function CombinedJobsProvider({ children }: { children: React.ReactNode }
     secondsUntilNext: autoSync.secondsUntilNext,
     offline: autoSync.offline,
     refreshFailing: autoSync.failing,
-    sync: autoSync.sync,
+    sync,
+    searchQueued,
+    titleDraft,
+    setTitleDraft,
     ensureStarted,
     country,
     setCountry,

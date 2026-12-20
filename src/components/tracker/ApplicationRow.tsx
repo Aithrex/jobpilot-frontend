@@ -94,7 +94,7 @@ export default function ApplicationRow({
         type="button"
         onClick={onSelect}
         aria-current={selected ? 'true' : undefined}
-        className="flex w-full items-center gap-3 rounded-none px-3 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        className="grid w-full grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 sm:flex rounded-none px-3 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
         <span
           aria-hidden
@@ -138,7 +138,7 @@ export default function ApplicationRow({
           )}
         </span>
 
-        <span className="shrink-0 text-right">
+        <span className="col-start-2 flex flex-wrap items-center gap-x-3 sm:block sm:shrink-0 sm:text-right">
           {appliedDay ? (
             <span title="The day you applied" className="block text-body-sm tabular-nums text-muted-foreground">
               {formatCivilDay(appliedDay)}

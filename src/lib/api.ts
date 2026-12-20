@@ -76,6 +76,24 @@ export function companyLogoSrc(logoUrl?: string | null): string | null {
   return `${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`;
 }
 
+interface AdminResumeFile {
+  filename?: string;
+  job_title?: string;
+  size_bytes?: number;
+  uploaded_at?: string;
+  generated_at?: string;
+  s3_key: string;
+}
+
+export interface AdminPipeline {
+  total: number;
+  in_progress: number;
+  by_status: Partial<Record<'applied' | 'interviewing' | 'offer' | 'rejected' | 'ghosted' | 'withdrawn', number>>;
+  reached_interview: number;
+  reached_offer: number;
+  last_updated_at: string | null;
+}
+
 // Per-user entitlement override doc returned by the admin ops endpoint.
 // `overrides.plan` is overlaid on top of the user's stored plan by the
 // backend entitlements service; a falsy/empty `overrides` clears the grant.
@@ -146,6 +164,11 @@ export interface SessionPayload {
   created?: boolean;
   /** An old, never-verified password was removed from the account. */
   password_removed?: boolean;
+}
+
+interface ParserUploadResult {
+  parsed_resume: Record<string, unknown>;
+  resume_id?: string;
 }
 
 interface ApiResponse<T> {
@@ -2019,7 +2042,7 @@ class ApiService {
     // signal: cancellation from the caller (e.g. onboarding "Cancel"/close).
     // Aborts BOTH the upload fetch and the subsequent poll.
     signal?: AbortSignal,
-  ): Promise<ApiResponse<{ resume: import('../types/jobs').ParsedResume }>> {
+  ): Promise<ApiResponse<ParserUploadResult>> {
     const formData = new FormData();
     formData.append('file', file);
     const token = this.getToken();
@@ -2070,19 +2093,17 @@ class ApiService {
       }
       if (!response.ok) return { error: userFacingError(data.error, response.status) };
 
-      // Backend returns { job_id } with 202 - poll for the parsed result
-      if (data.job_id) {
-        const pollResult = await this.pollJob<{ parsed_resume: any }>(
-          data.job_id,
-          120000,
-          signal,
-        );
-        if (pollResult.data) emitResumeSetChanged();
-        return pollResult;
+      // Older deployments can return the parsed document directly.
+      const result: ApiResponse<ParserUploadResult> = data.job_id
+        ? await this.pollJob<ParserUploadResult>(data.job_id, 120000, signal)
+        : { data: { ...data, parsed_resume: data.parsed_resume ?? data.resume } };
+      if (result.error) return result;
+      const parsed = result.data?.parsed_resume;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || !Object.keys(parsed).length) {
+        return { error: 'No resume details were returned. Please try another file.' };
       }
-
-      // Fallback: if backend returns the resume directly (shouldn't happen, but safe)
-      return { data } as ApiResponse<{ parsed_resume: any }>;
+      emitResumeSetChanged();
+      return result;
     } catch (error) {
       clearTimeout(timeoutId);
       signal?.removeEventListener('abort', onExternalAbort);
@@ -2571,16 +2592,41 @@ class ApiService {
     type Page = {
       records: import('../types/resume').TailoringRecord[];
       next_offset?: number | null;
+      total?: number;
     };
     const records: Page['records'] = [];
+    const seen = new Set<string>();
+    let expected: number | undefined;
+    let restarted = false;
     let offset = 0;
     while (true) {
       const response = await this.request<Page>(
         `/resume/tailoring-records?page_size=${opts.view === 'list' ? 100 : 50}&offset=${offset}${opts.view === 'list' ? '&view=list' : ''}`,
       );
       if (response.error || !response.data) return response;
-      records.push(...(response.data.records || []));
+      const { records: rows, total } = response.data;
       const next = response.data.next_offset;
+      if (!Array.isArray(rows) || (next != null && rows.length === 0)) {
+        return { error: 'Could not load the complete tailoring history. Please try again.' };
+      }
+      if (opts.view === 'list') {
+        expected ??= total;
+        for (const row of rows) seen.add(row.record_id);
+        const count = records.length + rows.length;
+        // Gmail can insert a new record between offset pages. Retry the
+        // read once instead of presenting duplicate or missing applications.
+        if (seen.size !== count || (expected != null && (expected !== total ||
+            (next == null ? count !== expected : count >= expected)))) {
+          if (restarted) return { error: 'Applications changed while loading. Please refresh.' };
+          restarted = true;
+          expected = undefined;
+          offset = 0;
+          records.length = 0;
+          seen.clear();
+          continue;
+        }
+      }
+      records.push(...rows);
       if (next == null) return { data: { records } };
       if (!Number.isInteger(next) || next <= offset) {
         return { error: 'Could not load the complete tailoring history. Please try again.' };
@@ -3706,7 +3752,7 @@ class ApiService {
       // Longer than the default: this list is checked against every tracked
       // application, and the default cut a slow answer off as an error.
       const response = await this.request<Page>(
-        `/resume/gmail/suggestions?offset=${offset}${includeResolved ? '&include_resolved=true' : ''}`,
+        `/resume/gmail/suggestions?offset=${offset}&page_size=1000${includeResolved ? '&include_resolved=true' : ''}`,
         {},
         30000,
       );
@@ -4142,15 +4188,18 @@ class ApiService {
       total_versions: number;
       cached_pdf_files: number;
       cached_docx_files: number;
-      total_applications: number;
-      applications_by_status: Record<string, number>;
+      total_applications: number | null;
+      applications_by_status: Record<string, number> | null;
+      pipeline: AdminPipeline | null;
       total_interview_prep_packs: number;
     }>('/admin/stats');
   }
 
-  async getAdminUsers() {
+  async getAdminUsers(query = '') {
     return this.request<{
+      has_more: boolean;
       users: Array<{
+        pipeline: AdminPipeline | null;
         id: string;
         email: string;
         name: string | null;
@@ -4169,7 +4218,7 @@ class ApiService {
         tailored_today: number;
       }>;
       default_daily_limit: number;
-    }>('/admin/users');
+    }>('/admin/users' + (query ? '?q=' + encodeURIComponent(query) : ''));
   }
 
   // ── Daily tailor quota ────────────────────────────────────────
@@ -4274,6 +4323,7 @@ class ApiService {
 
   async getAdminUserDetail(email: string) {
     return this.request<{
+      pipeline: AdminPipeline | null;
       user: {
         id: string;
         email: string;
@@ -4284,13 +4334,29 @@ class ApiService {
         last_login: string | null;
         last_login_ip: string | null;
         login_attempts: number;
+        base_resumes: number;
+        generated_resumes: number;
+        tailoring_sessions: number;
+        plan?: string;
         fingerprint_hash: string | null;
         session_id: string | null;
       };
-      parsed_resume: any;
-      base_resumes: any[];
-      generated_resumes: any[];
-      tailoring_records: any[];
+      parsed_resume: {
+        summary?: string;
+        skills?: Record<string, string[]>;
+        experience?: Array<{ title: string; company: string; location?: string; dates?: string; bullets?: string[] }>;
+      } | null;
+      base_resumes: AdminResumeFile[];
+      generated_resumes: AdminResumeFile[];
+      tailoring_records: Array<{
+        record_id?: string;
+        source?: string;
+        created_at?: string;
+        application?: { status?: string };
+        base_resume_filename?: string;
+        jd_analysis?: { company?: string; job_title?: string };
+        ats_scores?: { overall?: number };
+      }>;
     }>(`/admin/user/${encodeURIComponent(email)}`);
   }
 
@@ -4674,6 +4740,13 @@ class ApiService {
   /** Who is waiting for Gmail, who has been added, and how many places are used. */
   async getAdminGmailAccess() {
     return this.request<import('../types/gmail').GmailAccessOverview>('/admin/gmail-access');
+  }
+
+  async previewAdminGmailTesters(snapshot: { existing: string; used: number }) {
+    return this.request<import('../types/gmail').GmailTesterPreview>(
+      '/admin/gmail-access/preview',
+      { method: 'POST', body: JSON.stringify(snapshot) },
+    );
   }
 
   /** Record that an address is now on Google's test-user list. */

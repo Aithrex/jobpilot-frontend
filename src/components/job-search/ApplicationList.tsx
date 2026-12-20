@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { CompanyLogo } from '@/components/CompanyLogo';
 import { daysSince } from '@/lib/savedNextStep';
+import { savedStatus } from '@/lib/savedJobs';
 import { toTitleCase } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { SavedJob } from '@/types/jobs';
@@ -23,7 +24,7 @@ import type { SavedJob } from '@/types/jobs';
  * that; the job-ad card is not rendered here.
  */
 
-type Stage = 'applied' | 'interview' | 'offer' | 'rejected' | 'withdrawn';
+type Stage = 'applied' | 'interview' | 'offer' | 'rejected' | 'withdrawn' | 'ghosted';
 
 const STEPS: Array<{ key: Stage; label: string }> = [
   { key: 'applied', label: 'Applied' },
@@ -37,21 +38,12 @@ const STATUS_WORD: Record<Stage, string> = {
   offer: 'Offer',
   rejected: 'Rejected',
   withdrawn: 'Withdrawn',
+  ghosted: 'Ghosted',
 };
 
 export function stageOf(row: SavedJob): Stage {
-  const own = (row.status || '').toLowerCase();
-  const tracker = (row.next_step?.tracker_status || '').toLowerCase();
-  for (const s of [own, tracker]) {
-    if (s === 'rejected' || s === 'withdrawn') return s;
-  }
-  for (const s of [own, tracker]) {
-    if (s === 'offer') return 'offer';
-  }
-  for (const s of [own, tracker]) {
-    if (s === 'interview') return 'interview';
-  }
-  return 'applied';
+  const stage = savedStatus(row);
+  return stage === 'interested' ? 'applied' : stage;
 }
 
 function appliedAgo(row: SavedJob): string {
@@ -64,7 +56,7 @@ function appliedAgo(row: SavedJob): string {
 
 /** Applied -> Interview -> Offer, with the reached steps filled. */
 function StageTrack({ stage }: { stage: Stage }) {
-  const closed = stage === 'rejected' || stage === 'withdrawn';
+  const closed = stage === 'rejected' || stage === 'withdrawn' || stage === 'ghosted';
   const reached = closed ? 0 : STEPS.findIndex((s) => s.key === stage);
   return (
     <ol
@@ -112,7 +104,7 @@ interface RowProps {
 function ApplicationRow({ row, updateJobStatus }: RowProps) {
   const job = row.job_data;
   const stage = stageOf(row);
-  const closed = stage === 'rejected' || stage === 'withdrawn';
+  const closed = stage === 'rejected' || stage === 'withdrawn' || stage === 'ghosted';
   const title = toTitleCase(job.title);
   const company = toTitleCase(job.company);
   const location = toTitleCase(job.location);

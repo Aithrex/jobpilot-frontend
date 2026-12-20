@@ -54,6 +54,13 @@ beforeEach(() => {
 });
 
 describe('GmailCallback', () => {
+  test('does not claim a connection if the server never confirmed it', async () => {
+    api.finishGmailLink.mockResolvedValue({ data: { connected: false }, status: 200 });
+    renderAt(CALLBACK);
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't connect Gmail");
+    expect(screen.queryByText('Gmail connected')).not.toBeInTheDocument();
+  });
+
   test('posts the code and state once, then lands on the tracker flagged as linked', async () => {
     api.finishGmailLink.mockResolvedValue({ data: { connected: true }, status: 200 });
     renderAt(CALLBACK);
@@ -110,7 +117,8 @@ describe('GmailCallback', () => {
     renderAt('/oauth/gmail/callback?error=access_denied');
     expect(await screen.findByRole('heading', { name: 'Gmail was not connected' })).toBeInTheDocument();
     expect(screen.getByText(/Google did not finish the connection/)).toBeInTheDocument();
-    expect(screen.getByText(/ask for access in the tracker/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Contact support' })).toHaveAttribute('href', expect.stringMatching(/^mailto:/));
+    expect(screen.queryByText(/ask for access/i)).toBeNull();
     expect(api.finishGmailLink).not.toHaveBeenCalled();
   });
 

@@ -73,6 +73,29 @@ afterEach(() => {
 });
 
 describe('not connected', () => {
+  test('production ignores legacy invitation flags and offers direct support', async () => {
+    api.getGmailStatus.mockResolvedValue({
+      data: { configured: true, connected: false, state: 'not_connected', pending_suggestions: 0,
+        access: { mode: 'production', gate: 'invite', state: 'requested', google_email: 'old@example.test' } },
+    });
+    renderCard();
+    expect(await screen.findByRole('button', { name: 'Connect Gmail' })).toBeEnabled();
+    expect(screen.getByRole('link', { name: 'Contact support' })).toBeInTheDocument();
+    expect(screen.queryByText(/7 days|request sent|ask for access/i)).toBeNull();
+  });
+
+  test('a malformed sign-in destination never leaves Aspirely', async () => {
+    api.getGmailStatus.mockResolvedValue({
+      data: { configured: true, connected: false, state: 'not_connected', pending_suggestions: 0 },
+    });
+    api.getGmailAuthUrl.mockResolvedValue({ data: { auth_url: 'https://accounts.google.com.example.test/start' } });
+    const user = userEvent.setup();
+    renderCard();
+    await user.click(await screen.findByRole('button', { name: 'Connect Gmail' }));
+    expect(assign).not.toHaveBeenCalled();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Nothing was connected');
+  });
+
   test('says what is read and what never happens, right where the user connects', async () => {
     api.getGmailStatus.mockResolvedValue({
       data: {
@@ -145,7 +168,7 @@ describe('needs reconnect', () => {
     expect(screen.queryByText('Gmail connected')).not.toBeInTheDocument();
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent('Aspirely can no longer read me@example.test');
-    expect(alert).toHaveTextContent('it ends every Gmail connection after 7 days');
+    expect(alert).toHaveTextContent('Google ends each test connection after 7 days');
     expect(screen.getByText(/No new email is read until you reconnect/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Check Gmail now' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Disconnect' })).toBeEnabled();
@@ -193,6 +216,54 @@ describe('needs reconnect', () => {
 });
 
 describe('connected', () => {
+  test('tracker keeps the timestamp and check visible with connection details behind Settings', async () => {
+    api.getGmailStatus.mockResolvedValue({
+      data: status({ access: { mode: 'testing', expires_at: '2026-11-22T15:00:00Z' },
+        auto_sync: { enabled: true, interval_hours: 0.5 } }),
+    });
+    renderCard({ inline: true });
+    expect(await screen.findByRole('button', { name: 'Check now' })).toBeEnabled();
+    expect(screen.getByText(/Last checked/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Disconnect' })).not.toBeInTheDocument();
+    const settings = screen.getByRole('button', { name: 'Gmail settings' });
+    expect(settings).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(settings);
+    expect(settings).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Disconnect' })).toBeEnabled();
+    const facts = screen.getByRole('list', { name: 'Gmail settings' });
+    expect(facts).toHaveTextContent('Read only');
+    expect(facts).toHaveTextContent('Every 30 minutes');
+    expect(facts).toHaveTextContent('Reconnect by Nov 22');
+    expect(facts.closest('details')).toBeNull();
+  });
+
+  test('a paused check with automatic sync off never promises a background retry', async () => {
+    api.getGmailStatus.mockResolvedValue({
+      data: status({ state: 'paused', auto_sync: { enabled: false, interval_hours: 6 } }),
+    });
+    renderCard();
+    expect(await screen.findByRole('button', { name: 'Continue now' })).toBeEnabled();
+    expect(screen.getByRole('list', { name: 'Gmail settings' })).toHaveTextContent('Manual checks');
+    expect(screen.getByRole('status')).not.toHaveTextContent(/itself|30 minutes/);
+  });
+
+  test('a reconnect catches up even if there was a previous sync, preserving router state', async () => {
+    const oldState = window.history.state;
+    window.history.replaceState({ key: 'tracker' }, '');
+    const history = vi.spyOn(window.history, 'replaceState').mockImplementation(() => {});
+    try {
+      window.location.href = 'http://localhost/app/apply/tracker?gmail=linked&view=board';
+      api.getGmailStatus.mockResolvedValue({ data: status({}) });
+      api.syncGmail.mockResolvedValue({ data: { ok: true, run_id: 'new-run', status: 'started' } });
+      renderCard();
+      await waitFor(() => expect(api.syncGmail).toHaveBeenCalledTimes(1));
+      expect(history).toHaveBeenCalledWith({ key: 'tracker' }, '', 'http://localhost/app/apply/tracker?view=board');
+    } finally {
+      history.mockRestore();
+      window.history.replaceState(oldState, '');
+    }
+  });
+
   test('never checked: says nothing was read yet and that one press does the whole check', async () => {
     api.getGmailStatus.mockResolvedValue({
       data: status({ state: 'never_synced', last_synced_at: null }),
@@ -202,7 +273,7 @@ describe('connected', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       'One press reads the last 60 days for replies to your 4 applications.',
     );
-    expect(screen.getByText(/checks by itself about every 6 hours/)).toBeInTheDocument();
+    expect(screen.getByText('Every 6 hours')).toBeInTheDocument();
   });
 
   test('an empty tracker is explained, with where to add an application', async () => {
@@ -222,7 +293,7 @@ describe('connected', () => {
     });
     renderCard();
     const result = await screen.findByRole('status');
-    expect(result).toHaveTextContent('Your tracker is empty, so there was nothing to look for and no email was read');
+    expect(result).toHaveTextContent('Your tracker is empty. No email was read.');
     expect(within(result).getByRole('link', { name: 'Find jobs' })).toHaveAttribute('href', '/app/jobs/for-you');
     expect(within(result).getByRole('link', { name: 'tailor a resume' })).toHaveAttribute(
       'href',
@@ -232,16 +303,16 @@ describe('connected', () => {
   });
 
   test.each([
-    ['no_mail', { messages_scanned: 0 }, 'Nothing new: no email about job applications has arrived since the last check.'],
+    ['no_mail', { messages_scanned: 0 }, 'No new application emails since the last check.'],
     [
       'no_matches',
       { messages_scanned: 212 },
-      'Checked 212 emails. None were about the 4 applications in your tracker, so nothing changed.',
+      'Checked 212 emails. No matches for your 4 tracked applications.',
     ],
     [
       'up_to_date',
       { messages_scanned: 9 },
-      'Checked 9 emails. The replies found agree with what your tracker already shows, so nothing changed.',
+      'Checked 9 emails. Your tracker is up to date.',
     ],
   ] as const)('a check that found nothing says why (%s)', async (outcome, counts, sentence) => {
     api.getGmailStatus.mockResolvedValue({
@@ -258,7 +329,7 @@ describe('connected', () => {
       data: status({ access: { mode: 'testing', expires_at: '2026-11-22T15:00:00Z' } }),
     });
     renderCard();
-    expect(await screen.findByText(/Google will end this connection on Nov 22/)).toBeInTheDocument();
+    expect(await screen.findByText(/Reconnect by Nov 22/)).toBeInTheDocument();
   });
 
   test('a failed check shows the server sentence and a next step', async () => {
@@ -295,6 +366,17 @@ describe('connected', () => {
 });
 
 describe('one press runs the whole check', () => {
+  test('an existing background check refreshes the Settings review queue on completion', async () => {
+    api.getGmailStatus.mockResolvedValueOnce({
+      data: status({ state: 'syncing', sync: { run_id: 'bg', state: 'running' } }),
+    }).mockResolvedValue({
+      data: status({ state: 'synced', sync: { run_id: 'bg', state: 'completed' } }),
+    });
+    renderCard();
+    await screen.findByText('Checking your Gmail');
+    await waitFor(() => expect(api.listGmailSuggestions).toHaveBeenCalledTimes(2));
+  });
+
   test('progress comes from the status, the tracker catches up, and the result is stated', async () => {
     const onSyncComplete = vi.fn();
     const running = (scanned: number, moved: number) =>
@@ -364,7 +446,7 @@ describe('one press runs the whole check', () => {
       await vi.advanceTimersByTimeAsync(2000);
     });
     expect(screen.getByRole('button', { name: 'Check Gmail now' })).toBeEnabled();
-    expect(screen.getByText(/Checked 130 emails\. 1 status updated for you, 2 waiting for your review\./)).toBeInTheDocument();
+    expect(screen.getByText('Checked 130 emails · 1 status updated · 2 flagged for review')).toBeInTheDocument();
     expect(onSyncComplete).toHaveBeenCalledTimes(2);
     // The job was never polled, and no one was asked to press Continue.
     expect(api.pollGmailSyncJob).not.toHaveBeenCalled();
@@ -560,6 +642,33 @@ describe('connect first (gate "try", the default while Google is in testing)', (
     state: 'not_connected',
     gmail_address: null,
     access: { mode: 'testing', expires_at: null, gate: 'try', state: 'none', google_email: null, attempted_at: null },
+  });
+
+  test('an address already added is shown immediately when asking, without a stale request form', async () => {
+    api.getGmailStatus.mockResolvedValue({ data: TRY });
+    api.requestGmailAccess.mockResolvedValue({
+      data: { access: { mode: 'testing', gate: 'try', state: 'approved', google_email: 'me@gmail.test' } },
+    });
+    const user = userEvent.setup();
+    renderCard();
+    await user.click(await screen.findByRole('button', { name: /can.t connect/i }));
+    await user.type(screen.getByLabelText('Your Google address'), 'me@gmail.test');
+    await user.click(screen.getByRole('button', { name: 'Ask for access' }));
+    expect(await screen.findByText(/On Google's screen choose/)).toHaveTextContent('me@gmail.test');
+    expect(screen.queryByLabelText('Your Google address')).not.toBeInTheDocument();
+  });
+
+  test('a browser Back from Google restores controls and loads the access request option', async () => {
+    api.getGmailStatus.mockResolvedValueOnce({ data: TRY }).mockResolvedValue({
+      data: { ...TRY, access: { ...TRY.access!, attempted_at: '2026-11-16T10:00:00+00:00' } },
+    });
+    api.getGmailAuthUrl.mockResolvedValue({ data: { auth_url: 'https://accounts.google.com/start' } });
+    const user = userEvent.setup();
+    renderCard();
+    await user.click(await screen.findByRole('button', { name: 'Connect Gmail' }));
+    fireEvent(window, new PageTransitionEvent('pageshow', { persisted: true }));
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeEnabled();
+    expect(screen.getByLabelText('Your Google address')).toBeInTheDocument();
   });
 
   test('everyone gets Connect, with a quiet way to ask if Google blocks them', async () => {

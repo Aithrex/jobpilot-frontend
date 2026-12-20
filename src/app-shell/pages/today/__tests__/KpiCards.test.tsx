@@ -11,8 +11,18 @@ import type { DashboardOverview } from '@/types/overview';
 
 test('Home labels tracked roles honestly and includes every open stage like the tracker', () => {
   const overview = {
-    applications: { total: 685, active: 500, interviewing: 0, offers: 0, by_status: { draft: 100, interested: 85, applied: 500 } },
-  } as DashboardOverview;
+    applications: {
+      total: 685, active: 500, interviewing: 0, offers: 0, stale: 0, interview_prep_count: 0,
+      by_status: { draft: 100, interested: 85, applied: 500 },
+    },
+    resume: { has_base: false, tailored_count: 0 },
+    jobs: { saved: 0 },
+    learning: { active_paths: 0, modules_completed: 0, earned_skills: [], earned_skills_count: 0, in_progress: [] },
+    interview: { attempts: 0, avg_score: null, weakest: null, top_weak_spots: [] },
+    events: { saved: 0, registered: 0, attended: 0, won: 0, upcoming_verified: 0 },
+    skills: { have_count: 0, top_gaps: [] },
+    momentum: { tailors_today: 0, tailor_limit: null, tailors_remaining: null },
+  } satisfies DashboardOverview;
   render(<KpiRow loading={false} overview={overview} readiness={null} applicationsToday={null} funnel={null} />);
   expect(screen.queryByText('Applications sent')).not.toBeInTheDocument();
   const tracked = screen.getByText('Tracked roles').parentElement!.parentElement!;

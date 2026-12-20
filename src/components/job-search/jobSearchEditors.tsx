@@ -138,24 +138,31 @@ export function SwitchRow({
  *  is shown. Disabled with the reason beside it when there is nothing to
  *  search with. */
 export function SearchAction({ onDone, className }: { onDone?: () => void; className?: string }) {
-  const { sync, loading, canSearch } = useCombinedJobsCtx();
+  const { sync, loading, refreshing, canSearch, titlesPending, titles, setTitles,
+    titleDraft, setTitleDraft } = useCombinedJobsCtx();
+  const draft = titleDraft.trim().replace(/\s+/g, ' ');
+  const add = !!draft && !titles.some(title => title.toLowerCase() === draft.toLowerCase());
+  const busy = loading || refreshing;
+  const waiting = busy && !titlesPending && !add;
   return (
     <Button
       size="sm"
       onClick={() => {
+        if (add) setTitles([...titles, draft]);
+        setTitleDraft('');
         sync(true);
         onDone?.();
       }}
-      disabled={loading || !canSearch}
+      disabled={waiting || (!canSearch && !add) || (add && titles.length >= JOB_TITLES_CAP)}
       className={cn('h-10 min-w-[6.5rem] gap-1.5', className)}
       title="Search employer sites again with these settings"
     >
-      {loading ? (
+      {waiting ? (
         <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
       ) : (
         <Search className="h-4 w-4" aria-hidden />
       )}
-      {loading ? 'Searching' : 'Search'}
+      {waiting ? 'Searching' : busy ? 'Queue search' : 'Search'}
     </Button>
   );
 }
@@ -172,6 +179,8 @@ export function RolesEditor({ id = 'roles' }: { id?: string }) {
     canSearch,
     lastScanTitles,
     titlesPending,
+    titleDraft,
+    setTitleDraft,
   } = useCombinedJobsCtx();
 
   return (
@@ -181,6 +190,8 @@ export function RolesEditor({ id = 'roles' }: { id?: string }) {
         hint="Add the titles you would apply to. We search employer career sites for each one."
       />
       <ChipsInput
+        draftValue={titleDraft}
+        onDraftChange={setTitleDraft}
         values={titles}
         onChange={setTitles}
         maxItems={JOB_TITLES_CAP}
@@ -211,7 +222,10 @@ export function RolesEditor({ id = 'roles' }: { id?: string }) {
           Titles changed. Press Search to apply them.
         </p>
       )}
-      {!canSearch && (
+      {titles.length >= JOB_TITLES_CAP && titleDraft.trim() && (
+        <p className="text-caption-sm font-medium text-warning">Remove a title to add another.</p>
+      )}
+      {!canSearch && !titleDraft.trim() && (
         <p className="flex items-center gap-1.5 text-caption-sm font-medium text-warning">
           <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden />
           Add a title

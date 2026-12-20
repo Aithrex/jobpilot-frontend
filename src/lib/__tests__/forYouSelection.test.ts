@@ -14,6 +14,15 @@ const filters = (over: Partial<ForYouFilters> = {}): ForYouFilters => ({
 });
 
 describe('For you selection and facet counts', () => {
+  test('search matches all words across company and role, including spelling variants', () => {
+    const jobs = [row('match', { title: 'Back-end Software Engineer' }),
+      row('company', { title: 'Backend Software Engineer', company: 'Other' }),
+      row('title', { title: 'Frontend Engineer' })];
+    const result = selectForYouJobs(jobs, filters({ search: 'acme   backend engineer' }));
+    expect(result.visibleJobs.map(j => j.job_id)).toEqual(['match']);
+    expect(result.recencyCounts.today).toBe(1);
+  });
+
   test('19 today jobs yield the same 3 roles in the active count and listing', () => {
     const jobs = [
       ...Array.from({ length: 12 }, (_, i) => row(`senior-${i}`, { seniority: 'senior' })),

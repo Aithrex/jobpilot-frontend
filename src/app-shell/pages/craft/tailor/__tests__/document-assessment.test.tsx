@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { AtsScorePanel } from '../AtsScorePanel';
-import type { ATSScores, DocumentAssessment } from '@/types/resume';
+import { atsFixture } from './atsFixture';
+import type { DocumentAssessment } from '@/types/resume';
 import { replaceBulletText, removeBulletAt, removeSummarySentence } from '@/lib/resumeMutations';
 import type { TailoredFullResume } from '@/types/resume';
 
@@ -17,7 +18,7 @@ const assessment: DocumentAssessment = {
 
 describe('evidence review', () => {
   it('separates coverage, reader feedback and export without inventing scores', () => {
-    render(<AtsScorePanel scores={{ overall: null, document_assessment: assessment } as ATSScores} />);
+    render(<AtsScorePanel scores={atsFixture({ document_assessment: assessment })} />);
     expect(screen.getByText('Job requirement coverage')).toBeInTheDocument();
     expect(screen.getByText('Reader feedback')).toBeInTheDocument();
     expect(screen.getByText('Document checks')).toBeInTheDocument();
@@ -25,14 +26,14 @@ describe('evidence review', () => {
     expect(screen.getByText('Reader review unavailable.')).toBeInTheDocument();
   });
   it('marks old coverage and feedback stale after edits', () => {
-    render(<AtsScorePanel scores={{ overall: null, document_assessment: assessment } as ATSScores} stale />);
+    render(<AtsScorePanel scores={atsFixture({ document_assessment: assessment })} stale />);
     expect(screen.getByText(/Previous feedback is out of date/)).toBeInTheDocument();
     expect(screen.queryByText('Related experience')).not.toBeInTheDocument();
   });
   it('keeps fresh reader feedback visible when source links still need verification', () => {
     const fresh = { ...assessment, source_status: 'stale', requirements: [],
       reader_review: { status: 'passed', findings: [{ kind: 'clarity', quote: 'Current wording', explanation: 'The current work is clear.' }] } };
-    render(<AtsScorePanel scores={{ overall: null, document_assessment: fresh } as ATSScores} />);
+    render(<AtsScorePanel scores={atsFixture({ document_assessment: fresh })} />);
     expect(screen.getByText('The current work is clear.')).toBeInTheDocument();
     expect(screen.getByText(/Source evidence links need rechecking/)).toBeInTheDocument();
   });

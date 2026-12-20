@@ -185,7 +185,7 @@ export function SmartFiltersPanel({ onApply, compact = false }: SmartFiltersPane
             </p>
             <p className="text-xs text-destructive">{error}</p>
             <div className="flex gap-2">
-              <Button onClick={load} size="sm" variant="outline" className="gap-1.5">
+              <Button onClick={() => void load(true)} size="sm" variant="outline" className="gap-1.5">
                 <RefreshCw className="h-3 w-3" />
                 Retry
               </Button>

@@ -18,6 +18,8 @@ interface ChipsInputProps {
   accentClass?: string;
   emptyState?: string;
   searchable?: boolean;
+  draftValue?: string;
+  onDraftChange?: (value: string) => void;
 }
 
 export function ChipsInput({
@@ -32,8 +34,12 @@ export function ChipsInput({
   accentClass = 'border-purple-500/30 bg-purple-500/10 text-purple-700 dark:text-purple-300',
   emptyState = 'No items yet. Start typing or paste a comma-separated list.',
   searchable = true,
+  draftValue,
+  onDraftChange,
 }: ChipsInputProps) {
-  const [draft, setDraft] = useState('');
+  const [localDraft, setLocalDraft] = useState('');
+  const draft = draftValue ?? localDraft;
+  const setDraft = onDraftChange ?? setLocalDraft;
   const [filter, setFilter] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -115,7 +121,7 @@ export function ChipsInput({
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => onChange(defaultValues)}
+            onClick={() => { setDraft(''); onChange(defaultValues); }}
             className="hit-target gap-1 text-caption-sm text-muted-foreground hover:border-primary/30 hover:bg-primary/10 hover:text-primary"
           >
             <RotateCcw className="h-3 w-3" aria-hidden />

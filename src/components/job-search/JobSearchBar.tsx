@@ -40,7 +40,6 @@ import {
 } from '@/components/job-search/jobSearchEditors';
 import { RECENCY_OPTIONS, sameLevels } from '@/lib/careerJobs';
 import { ANYWHERE, placeSummary } from '@/lib/places';
-import { cn } from '@/lib/utils';
 
 /* ── What each segment says ──────────────────────────────────────────────── */
 
@@ -83,7 +82,6 @@ export function JobSearchBar() {
     titles,
     titlesPending,
     canSearch,
-    loading,
     sync,
     country,
     region,
@@ -106,10 +104,6 @@ export function JobSearchBar() {
 
   const where = whereSummary({ country, region, city, remoteOnly });
   const whereChanged = !(country === 'US' && !region && !city.trim() && !remoteOnly);
-  // What the server is asked: only these need a new search when they change.
-  // Nothing about place reaches the server any more (the board holds every
-  // country), so only titles start a search.
-  const scanKey = '';
   const mine = experienceView?.levels ?? [];
   const isMine = mine.length > 0 && sameLevels(seniorityLevels, mine);
   const levelChanged = !includeUnknown || (mine.length > 0 ? !isMine : seniorityLevels.length > 0);
@@ -125,10 +119,6 @@ export function JobSearchBar() {
     setCompanies(new Set());
   };
 
-  // Titles and place change WHAT is searched. Closing either editor with a
-  // change that was not searched yet runs the search, so a click outside
-  // never leaves the board showing the old search under the new words.
-  const whereAtOpen = useRef(scanKey);
   // Set by the editor's own Search button, so closing right after it does not
   // start the same search a second time.
   const searchedFromEditor = useRef(false);
@@ -138,9 +128,9 @@ export function JobSearchBar() {
         searchedFromEditor.current = false;
         return;
       }
-      if (stale && canSearch && !loading) sync(true);
+      if (stale && canSearch) sync(true);
     },
-    [canSearch, loading, sync],
+    [canSearch, sync],
   );
   const closeAfterSearch = (close: () => void) => () => {
     searchedFromEditor.current = true;
@@ -182,10 +172,6 @@ export function JobSearchBar() {
             value={where}
             ariaLabel={`Where: ${where}`}
             changed={whereChanged}
-            onOpenChange={(open) => {
-              if (open) whereAtOpen.current = scanKey;
-              else if (whereAtOpen.current !== scanKey && canSearch && !loading) sync(false);
-            }}
             testId="search-segment-where"
           >
             <WhereEditor />

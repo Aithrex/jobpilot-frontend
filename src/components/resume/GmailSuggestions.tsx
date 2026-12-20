@@ -7,8 +7,7 @@
  * them. GmailIntegration still composes this, so Settings is unchanged.
  */
 import { notifyError } from '@/lib/notify';
-import { useCallback, useEffect, useState } from 'react';
-import { toast } from 'sonner';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { apiService } from '@/lib/api';
 import { cn } from '@/lib/utils';
@@ -100,7 +99,11 @@ export function useGmailSuggestions(enabled: boolean, onChanged?: () => void) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
+  // Ignore out-of-order reloads and filter out decisions completed mid-fetch.
+  const activeRead = useRef(new Set<string>());
   const reload = useCallback(async () => {
+    const resolved = new Set<string>();
+    activeRead.current = resolved;
     if (!enabled) return;
     setLoadError(null);
     let resp = await apiService.listGmailSuggestions(false);
@@ -108,9 +111,11 @@ export function useGmailSuggestions(enabled: boolean, onChanged?: () => void) {
     // or a long scan, and nobody should have to press a button for that.
     if (!resp.data && resp.status !== 401) {
       await new Promise((resolve) => setTimeout(resolve, gmailReviewRetry.delayMs));
+      if (resolved !== activeRead.current) return;
       resp = await apiService.listGmailSuggestions(false);
     }
-    if (resp.data) setSuggestions(resp.data.suggestions || []);
+    if (resolved !== activeRead.current) return;
+    if (resp.data) setSuggestions((resp.data.suggestions || []).filter(s => !resolved.has(s.suggestion_id)));
     else setLoadError(resp.error || 'The list did not load.');
   }, [enabled]);
 
@@ -131,6 +136,7 @@ export function useGmailSuggestions(enabled: boolean, onChanged?: () => void) {
         notifyError("Couldn't apply that update", resp.error);
         return;
       }
+      activeRead.current.add(id);
       setSuggestions((prev) => prev.filter((s) => s.suggestion_id !== id));
       onChanged?.();
     },
@@ -145,6 +151,7 @@ export function useGmailSuggestions(enabled: boolean, onChanged?: () => void) {
       notifyError("Couldn't dismiss that suggestion", resp.error);
       return;
     }
+    activeRead.current.add(id);
     setSuggestions((prev) => prev.filter((s) => s.suggestion_id !== id));
   }, []);
 
@@ -180,6 +187,31 @@ interface GmailSuggestionsProps {
   className?: string;
 }
 
+const PAGE_SIZE = 5;
+const FILTERS = {
+  all: 'All', applied: 'Applied', interviewing: 'Interviewing', offer: 'Offer',
+  rejected: 'Rejected', unclear: 'Unclear', unmatched: 'No match', other: 'Other',
+};
+type ReviewFilter = keyof typeof FILTERS;
+
+function classifyReview(s: GmailSuggestion) {
+  const needsStatus = Boolean(s.requires_status_selection || !s.suggested_status);
+  const needsChoice = Boolean(s.requires_record_selection || needsStatus);
+  const records: NonNullable<GmailSuggestion['candidate_records']> = s.candidate_records ?? (s.record_id
+    ? [{ record_id: s.record_id, company: s.company || '', title: s.title || '' }]
+    : []);
+  const needsMatch = Boolean(s.requires_application_match || (!s.record_id && !needsChoice) ||
+    (needsChoice && records.length === 0));
+  const status = s.suggested_status;
+  const group: ReviewFilter = needsMatch ? 'unmatched' : needsStatus ? 'unclear'
+    : status === 'applied' || status === 'interviewing' || status === 'offer' || status === 'rejected'
+      ? status : 'other';
+  const priority = needsMatch ? 3 : needsStatus ? 2 : needsChoice ? 1 : 0;
+  return { suggestion: s, records, needsMatch, needsStatus, needsChoice, group, priority };
+}
+
+const queueButton = 'hit-target rounded-lg border border-border px-2.5 py-1.5 text-label font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
+
 export default function GmailSuggestions({
   suggestions,
   busyId,
@@ -189,32 +221,75 @@ export default function GmailSuggestions({
 }: GmailSuggestionsProps) {
   const [selectedRecords, setSelectedRecords] = useState<Record<string, string>>({});
   const [selectedStatuses, setSelectedStatuses] = useState<Record<string, GmailOutcome | ''>>({});
-  if (suggestions.length === 0) return null;
+  const [filter, setFilter] = useState<ReviewFilter>('all');
+  const [page, setPage] = useState(0);
+  const { sorted, counts } = useMemo(() => {
+    const sorted = suggestions.map(classifyReview);
+    const counts = new Map<ReviewFilter, number>([['all', sorted.length]]);
+    for (const row of sorted) counts.set(row.group, (counts.get(row.group) ?? 0) + 1);
+    // Keep the server's order within each priority group.
+    sorted.sort((a, b) => a.priority - b.priority);
+    return { sorted, counts };
+  }, [suggestions]);
+
+  if (!suggestions.length) return null;
+  const rows = filter === 'all' ? sorted : sorted.filter(row => row.group === filter);
+  const lastPage = Math.max(0, Math.ceil(rows.length / PAGE_SIZE) - 1);
+  const currentPage = Math.min(page, lastPage);
+  const start = currentPage * PAGE_SIZE;
+  const changeFilter = (key: ReviewFilter) => {
+    setFilter(key);
+    setPage(0);
+  };
 
   return (
-    <ul className={cn('divide-y divide-border/60', className)}>
-      {suggestions.map((s) => {
-        const selectedRecord = selectedRecords[s.suggestion_id];
+    <div className={className}>
+      {(suggestions.length > PAGE_SIZE || filter !== 'all') && (
+        <div className="space-y-2 border-b border-border/60 px-4 py-3">
+          <div role="group" aria-label="Filter Gmail updates" className="flex flex-wrap gap-1.5">
+            {(Object.keys(FILTERS) as ReviewFilter[]).map(key => {
+              const count = counts.get(key) ?? 0;
+              if (!count && filter !== key) return null;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={filter === key}
+                  onClick={() => changeFilter(key)}
+                  className={cn(queueButton, filter === key && 'border-primary bg-primary/10 text-primary')}
+                >
+                  {FILTERS[key]} <span className="tabular-nums">{count}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p role="status" className="text-caption text-muted-foreground">
+              {rows.length
+                ? <>{start + 1} to {Math.min(start + PAGE_SIZE, rows.length)} of {rows.length}{filter === 'all' && ' · Matched first'}</>
+                : 'No emails left in this filter.'}
+            </p>
+            {!rows.length && (
+              <button type="button" onClick={() => changeFilter('all')} className={queueButton}>Show all emails</button>
+            )}
+            {lastPage > 0 && (
+              <div className="flex gap-1.5">
+                <button type="button" aria-label="Previous emails" disabled={!currentPage}
+                  className={queueButton} onClick={() => setPage(currentPage - 1)}>Previous</button>
+                <button type="button" aria-label="Next emails" disabled={currentPage >= lastPage}
+                  className={queueButton} onClick={() => setPage(currentPage + 1)}>Next</button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+      <ul className="divide-y divide-border/60">
+      {rows.slice(start, start + PAGE_SIZE).map(({ suggestion: s, records, needsStatus, needsChoice, needsMatch }) => {
+        const selectedRecord = records.find(row => row.record_id === selectedRecords[s.suggestion_id])?.record_id;
         const selectedStatus = selectedStatuses[s.suggestion_id];
-        const needsStatus = Boolean(s.requires_status_selection || !s.suggested_status);
-        const needsChoice = Boolean(s.requires_record_selection || needsStatus);
         const received = s.email_received_at ? new Date(s.email_received_at) : null;
         const notes = [explainReason(s.reason), ...explainMatch(s.match_reason)].filter(
           (note): note is string => Boolean(note),
-        );
-        const records: NonNullable<GmailSuggestion['candidate_records']> =
-          s.candidate_records ??
-          (s.record_id
-            ? [
-                {
-                  record_id: s.record_id,
-                  company: s.company || '',
-                  title: s.title || '',
-                },
-              ]
-            : []);
-        const needsMatch = Boolean(
-          s.requires_application_match || (needsChoice && records.length === 0),
         );
         const candidates = records.map((candidate) => {
           const dateFormat: Intl.DateTimeFormatOptions = {
@@ -405,6 +480,7 @@ export default function GmailSuggestions({
           </li>
         );
       })}
-    </ul>
+      </ul>
+    </div>
   );
 }

@@ -6,7 +6,6 @@ import {
   useMemo,
   useRef,
   useState,
-  Fragment,
   type ReactNode,
 } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -19,7 +18,6 @@ import {
   Calendar,
   Check,
   CheckCircle2,
-  ChevronRight,
   Clock,
   FileText,
   Flame,
@@ -31,7 +29,6 @@ import {
   Loader2,
   Mail,
   MessageSquare,
-  Pencil,
   Pin,
   Play,
   Plus,
@@ -419,7 +416,6 @@ export default function CareerCopilotTab() {
   const [kpiCards, setKpiCards] = useState<KpiCard[]>([]);
   const [timeline, setTimeline] = useState<TimelineEvent[]>([]);
   const [focusDist, setFocusDist] = useState<Record<string, number>>({});
-  const [memoryCtx, setMemoryCtx] = useState<Record<string, unknown>>({});
 
   // Playground
   const [playground, setPlayground] = useState<PlaygroundState | null>(null);
@@ -510,7 +506,6 @@ export default function CareerCopilotTab() {
     if ((d as any).kpi_cards) setKpiCards((d as any).kpi_cards);
     if ((d as any).activity_timeline) setTimeline((d as any).activity_timeline);
     if ((d as any).focus_distribution) setFocusDist((d as any).focus_distribution);
-    if ((d as any).memory_context) setMemoryCtx((d as any).memory_context);
   }, []);
 
   const loadTimeline = useCallback(async () => {

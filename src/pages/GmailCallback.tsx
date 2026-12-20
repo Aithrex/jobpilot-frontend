@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { AlertCircle, CheckCircle2, Loader2, LogIn } from "lucide-react";
 import { apiService } from "@/lib/api";
+import { CONTACT_EMAIL } from "@/lib/legal";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { gmailErrorCode, startGmailConnect } from "@/components/resume/gmailState";
@@ -26,32 +27,32 @@ function failureFor(code: string | null): Failure {
     case "access_denied":
       return {
         title: "Gmail was not connected",
-        body: `Google did not finish the connection. ${NOTHING_CONNECTED} If Google said access is blocked, ask for access in the tracker and we will add your address.`,
+        body: "Google did not finish the connection. If you cancelled, try again. If Google blocked access, contact support.",
         retry: true,
       };
     case "missing_params":
     case "state_invalid":
       return {
         title: "This Google sign in has expired",
-        body: `The step at Google lasts 10 minutes and works once. This one took longer, was already used, or was started from a different Aspirely account. ${NOTHING_CONNECTED}`,
+        body: `Google sign-in lasts 10 minutes and works once. ${NOTHING_CONNECTED}`,
         retry: true,
       };
     case "code_rejected":
       return {
         title: "Google did not accept the sign in",
-        body: `It may have expired or been used twice, for example by reloading this page. ${NOTHING_CONNECTED}`,
+        body: `The code may have expired or been used twice. ${NOTHING_CONNECTED}`,
         retry: true,
       };
     case "permission_missing":
       return {
         title: "Gmail access was not ticked",
-        body: `Google's screen has a box that lets Aspirely view your email messages, and it was left unticked. Without it there is nothing Aspirely can read. Connect again and tick that box. ${NOTHING_CONNECTED}`,
+        body: `Google requires the box for viewing messages. Connect again and tick that box. ${NOTHING_CONNECTED}`,
         retry: true,
       };
     case "no_refresh_token":
       return {
         title: "Google did not give lasting access",
-        body: `Google let Aspirely in for this visit only, which is not enough to keep your tracker updated. Connect again and choose Allow when Google asks. ${NOTHING_CONNECTED}`,
+        body: `Connect again and choose Allow when Google asks. ${NOTHING_CONNECTED}`,
         retry: true,
       };
     case "gmail_unavailable":
@@ -130,7 +131,7 @@ export default function GmailCallback() {
         setPhase("signin");
         return;
       }
-      if (resp.error) {
+      if (resp.error || resp.data?.connected !== true) {
         fail(gmailErrorCode(resp));
         return;
       }
@@ -168,8 +169,7 @@ export default function GmailCallback() {
             <Loader2 className="mx-auto h-10 w-10 animate-spin text-primary" aria-hidden="true" />
             <h1 className="mt-3 font-display text-title-md text-foreground">Connecting your Gmail...</h1>
             <p className="mt-1 text-body-sm text-muted-foreground">
-              Google sent you back. Aspirely is saving read only access. This takes a few seconds, so
-              keep this page open.
+              Saving read-only access. Keep this page open.
             </p>
           </>
         )}
@@ -180,7 +180,7 @@ export default function GmailCallback() {
             </span>
             <h1 className="mt-3 font-display text-title-md text-foreground">Gmail connected</h1>
             <p className="mt-1 text-body-sm text-muted-foreground">
-              Taking you to your tracker, where the first check starts by itself.
+              Opening your tracker…
             </p>
           </>
         )}
@@ -193,9 +193,7 @@ export default function GmailCallback() {
               Sign in to finish connecting Gmail
             </h1>
             <p className="mt-1 text-body-sm text-muted-foreground">
-              Google approved the connection, but your Aspirely session ended while you were there.
-              Sign in and you come straight back here to finish. The Google step lasts 10 minutes,
-              so do it now. Use the same account you started from.
+              Use the same Aspirely account. The Google step lasts 10 minutes.
             </p>
             <Button type="button" className="mt-4" onClick={signIn}>
               Sign in to finish
@@ -209,6 +207,9 @@ export default function GmailCallback() {
             </span>
             <h1 className="mt-3 font-display text-title-md text-foreground">{failure.title}</h1>
             <p className="mt-1 text-body-sm text-ink-muted">{failure.body}</p>
+            <a className="mt-2 inline-block text-body-sm text-primary underline" href={`mailto:${CONTACT_EMAIL}?subject=Gmail%20connection`}>
+              Contact support
+            </a>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
               {failure.retry && isAuthenticated && (
                 <Button type="button" disabled={reconnecting} onClick={connectAgain}>

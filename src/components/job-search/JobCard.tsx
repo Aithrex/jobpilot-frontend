@@ -721,7 +721,7 @@ export function JobCard({
                   <Button
                     size="sm"
                     variant="ghost"
-                    onClick={onQuickApply}
+                    onClick={() => onQuickApply()}
                     title="Open the posting again"
                     className="hit-target h-9 gap-1.5 px-2.5 text-xs text-muted-foreground hover:bg-transparent hover:text-primary"
                   >

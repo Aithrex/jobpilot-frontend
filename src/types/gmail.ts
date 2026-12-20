@@ -169,11 +169,29 @@ export interface GmailAccessRow {
 
 /** What the owner sees: who is waiting, who is in, how many places are left. */
 export interface GmailAccessOverview {
-  gate: 'open' | 'invite';
+  gate: 'open' | 'invite' | 'try';
   consent_mode: 'testing' | 'production';
+  connect_is_offered?: boolean;
+  auto_sync?: GmailStatus['auto_sync'];
+  connections?: {
+    total: number;
+    needs_reconnect: number;
+    never_finished_a_scan: number;
+    scan_unfinished: number;
+  };
   limit: number;
   used: number;
   pending: GmailAccessRow[];
   approved: GmailAccessRow[];
   connected_without_a_record: string[];
+}
+
+export interface GmailTesterPreview {
+  eligible: number;
+  custom_domains_held: number;
+  alternate_requests_held: number;
+  known_or_consumed: number;
+  limit: number;
+  deferred: number;
+  addresses: string[];
 }

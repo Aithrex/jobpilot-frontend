@@ -5,6 +5,7 @@ import { apiService } from '@/lib/api';
 import { openJobPosting } from '@/lib/jobPosting';
 import { applyUrlKey } from '@/lib/careerJobs';
 import { fetchSavedJobs, SAVED_JOBS_QUERY_KEY, useSavedJobs } from '@/hooks/useSavedJobTabCounts';
+import { savedStatus } from '@/lib/savedJobs';
 import type { Job, SavedJob, JobSearchFilters, JobSearchOptions, BatchSearchResponse, VisaFlags, VisaFilters } from '@/types/jobs';
 
 /**
@@ -655,13 +656,13 @@ export function useJobSearch() {
     const map = new Map<string, string>();
     for (const s of savedJobs) {
       const key = applyUrlKey(s.job_data?.apply_link);
-      if (key && s.status && !map.has(key)) map.set(key, s.status);
+      if (key && s.status && !map.has(key)) map.set(key, savedStatus(s));
     }
     return map;
   }, [savedJobs]);
   const getJobStatus = useCallback((jobId: string, applyLink?: string): string | null => {
     const saved = savedJobs.find(j => j.job_id === jobId);
-    if (saved?.status) return saved.status;
+    if (saved?.status) return savedStatus(saved);
     const key = applyUrlKey(applyLink);
     return (key && savedByUrl.get(key)) || null;
   }, [savedJobs, savedByUrl]);
