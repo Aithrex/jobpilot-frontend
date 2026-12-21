@@ -81,16 +81,19 @@ export function JobsRefineBar() {
             New <span className="tabular-nums">({newCount})</span>
           </button>
         )}
-        <div className="flex shrink-0 items-center gap-2 sm:ml-auto">
+        <div className="flex min-w-0 max-w-full items-center gap-2 sm:ml-auto">
+          <span className="hidden shrink-0 text-xs font-medium text-muted-foreground sm:inline">Sort by</span>
           <PillSwitch
             aria-label="Sort jobs"
             value={sortBy}
             onValueChange={setSortBy}
             layoutId="jobs-sort-pill"
-            className="shrink-0"
+            className="min-w-0"
+            size="sm"
             options={[
-              { value: 'score', label: 'Best match', title: 'Closest matches to your resume first' },
-              { value: 'newest', label: 'Newest', title: 'Most recently posted first' },
+              { value: 'posted', label: 'Newest first', title: 'Posting time, or first seen when the employer provides no date' },
+              { value: 'highest', label: 'Highest score', title: 'Highest resume match score first, newest first for ties' },
+              { value: 'score', label: 'Best match', title: 'Group by fit and prioritize fresh, actionable roles from different employers' },
             ]}
           />
         </div>

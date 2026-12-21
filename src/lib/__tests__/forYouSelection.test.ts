@@ -97,14 +97,36 @@ describe('Today and Yesterday are single days - no card in both', () => {
   });
 
   test('the wider windows still include today, so no role is lost', () => {
-    expect(ids('3d')).toEqual(['d2', 'd3', 'seen-today', 'seen-yesterday', 't1', 't2', 'y1', 'y2', 'y3']);
+    expect(ids('3d')).toEqual(['d2', 'seen-today', 'seen-yesterday', 't1', 't2', 'y1', 'y2', 'y3']);
     expect(ids('7d')).toHaveLength(jobs.length);
   });
 
   test('chip counts match what each chip lists', () => {
     const { recencyCounts } = selectForYouJobs(jobs, filters());
-    expect(recencyCounts).toEqual({ today: 3, yesterday: 4, '3d': 9, '7d': 10, '30d': 10 });
+    expect(recencyCounts).toEqual({ today: 3, yesterday: 4, '3d': 8, '7d': 10, '30d': 10 });
   });
+});
+
+test.each([3, 7, 30] as const)('last %i days counts today as day one', days => {
+  const jobs = [row('inside', { days_ago: days - 1 }), row('outside', { days_ago: days })];
+  expect(selectForYouJobs(jobs, filters({recency: `${days}d` as const})).visibleJobs).toEqual([jobs[0]]);
+});
+
+test('explicit ordering is monotonic across sources and pages, even with many jobs from one board', () => {
+  const jobs = Array.from({ length: 45 }, (_, i) => row(String(i), {
+    days_ago: i % 3, match_score: 99 - i, score_version: 'fit-v2.17', tenant: i < 30 ? 'first' : 'second',
+    board_kind: i === 0 ? 'marketplace' : undefined,
+  }));
+  const result = (sortBy: ForYouFilters['sortBy']) =>
+    selectForYouJobs(jobs, filters({ recency: '3d', sortBy })).visibleJobs;
+  expect(result('highest').map(j => j.match_score)).toEqual(jobs.map(j => j.match_score));
+  expect(result('posted').map(j => j.days_ago)).toEqual(jobs.map(j => j.days_ago).sort());
+});
+
+test('highest score leaves unscored rows last even when they carry a legacy number', () => {
+  const jobs = [row('unknown', { match_score: 99 }), row('scored', { match_score: 60, score_version: 'fit-v2.17' })];
+  expect(selectForYouJobs(jobs, filters({ sortBy: 'highest' })).visibleJobs.map(j => j.job_id))
+    .toEqual(['scored', 'unknown']);
 });
 
 test('a filtered original cannot hide an eligible repost', () => {
@@ -209,4 +231,35 @@ test('distinct eligible application links stay visible while tracking variants f
   expect(result.visibleJobs.map(j => j.job_id).sort()).toEqual(['first', 'other']);
   expect(result.repostsFolded).toBe(1);
   expect(result.recencyCounts.today).toBe(2);
+});
+
+describe('Evidence on personalized boards', () => {
+  test('preserves attainable senior roles on my board and respects an explicit level filter', () => {
+    const job = row('senior', { seniority: 'mid', posted_seniority: 'senior', experience_minimum: 3 });
+    const mine = selectForYouJobs([job], filters({ includeAttainable: true }));
+    expect(mine.visibleJobs).toEqual([job]);
+    expect(mine.levelCounts).toMatchObject({ mid: 0, senior: 1 });
+    expect(selectForYouJobs([job], filters()).visibleJobs).toEqual([]);
+    expect(selectForYouJobs([job], filters({ seniorityLevels: ['senior'] })).visibleJobs).toEqual([job]);
+  });
+
+  test('groups exact descriptions only at the same place after filters, with a reversible toggle', () => {
+    const base = { description_fingerprint: 'a'.repeat(40), location: 'Chicago, IL',
+      fit: { score_version: 'fit-v2.18', eligibility: 'eligible' as const } };
+    const jobs = [row('older', { ...base, days_ago: 1 }), row('new', { ...base, company: 'Other brand' }),
+      row('other city', { ...base, location: 'Austin, TX' }), row('other JD', { ...base, description_fingerprint: 'b'.repeat(40) })];
+    const result = selectForYouJobs(jobs, filters({ collapseReposts: true, sortBy: 'posted', recency: '3d' }));
+    expect(result.visibleJobs.map(j => j.job_id)).toEqual(['new', 'other city', 'other JD']);
+    expect(result.repostCounts.get('new')).toBe(1);
+    expect(result.recencyCounts.today).toBe(3);
+    expect(selectForYouJobs(jobs, filters({ recency: '3d' })).visibleJobs).toHaveLength(4);
+    expect(selectForYouJobs(jobs, filters({ collapseReposts: true, search: 'other brand' })).visibleJobs[0].job_id).toBe('new');
+  });
+
+  test('a confirmed specialty gap can be expanded even on a thin board', () => {
+    const job = row('a', { match_score: 49, fit: { score_version: 'fit-v2.18',
+      hard_constraints: [{ type: 'occupation_evidence', status: 'missing' }] } });
+    expect(selectForYouJobs([job], filters()).weakerMatchCount).toBe(1);
+    expect(selectForYouJobs([job], filters({ showWeaker: true })).visibleJobs).toEqual([job]);
+  });
 });

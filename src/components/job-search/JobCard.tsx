@@ -397,7 +397,7 @@ export function JobCard({
   const sourceLabel = job.source ? toTitleCase(job.source) : '';
   const level = jobLevelLabel(job, description);
   const posted = postedAgeLabel(job) || job.date_posted || '';
-  const rawDays = (job as Job & { days_ago?: number | null }).days_ago;
+  const rawDays = job.days_ago;
   const daysOld = typeof rawDays === 'number' ? rawDays : null;
   const stale = daysOld != null && daysOld > STALE_AFTER_DAYS;
   const openable = !!onOpen;
@@ -431,7 +431,6 @@ export function JobCard({
   const facts = [
     job.salary,
     employment && !/^full[\s-]?time$/i.test(employment) ? employment : '',
-    posted,
   ].filter(Boolean);
   const hasVisaRow = !!sponsorshipRefused
     || (job.h1b_sponsor && !legacySponsorshipSignal(job.sponsorship) && job.visa_flags?.sponsors_h1b?.value !== true)
@@ -477,6 +476,10 @@ export function JobCard({
                 <span className="font-medium text-ink-muted">{company}</span>
                 <span aria-hidden> · </span>
                 {location || 'Location undisclosed'}
+              </p>
+              <p className="mt-1 flex items-center gap-1 text-xs font-medium tabular-nums text-ink-muted">
+                <Clock3 className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                {posted || 'Posting date unavailable'}
               </p>
             </div>
             <WhyThisScoreButton
@@ -568,7 +571,7 @@ export function JobCard({
             </p>
           )}
 
-          {/* Pay and age: the two facts people look for next. */}
+          {/* Pay and employment type can be long. Keep the age above. */}
           {facts.length > 0 && (
             <p className="truncate text-caption tabular-nums text-ink-muted" title={facts.join(' · ')}>
               {facts.join(' · ')}
@@ -640,6 +643,14 @@ export function JobCard({
             </button>
           </div>
 
+          {job.fit?.hard_constraints?.map((check, i) => {
+            if (!check || typeof check === 'string' || !check.detail) return null;
+            const relevant = (check.status === 'unknown' && (check.type === 'enrollment' || check.type === 'citizenship')) ||
+              (check.status === 'missing' && check.type === 'occupation_evidence');
+            return relevant ? (
+              <p key={i} className="text-caption-sm leading-snug text-muted-foreground">{check.detail}</p>
+            ) : null;
+          })}
           {note && (
             <p className="truncate text-caption-sm font-medium text-ink-muted" data-testid="job-note">
               {note}
@@ -654,7 +665,7 @@ export function JobCard({
                 </span>
               )}
               {repostCount > 0 && (
-                <span>Reposted {repostCount === 1 ? 'once' : `${repostCount} times`}</span>
+                <span>{repostCount} similar {repostCount === 1 ? 'posting' : 'postings'} grouped</span>
               )}
             </p>
           )}

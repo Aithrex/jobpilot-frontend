@@ -22,7 +22,7 @@ import { useCombinedJobsCtx } from '@/components/job-search/CombinedJobsProvider
 import { ExperienceCountBreakdown } from '@/components/job-search/ExperienceLevelPicker';
 import { useJobTitles } from '@/hooks/useJobTitles';
 import { timeZoneName, useViewerTimeZone } from '@/lib/viewerTimezone';
-import { JOB_FEED_PAGE_SIZE, RECENCY_OPTIONS, toJob } from '@/lib/careerJobs';
+import { JOB_FEED_PAGE_SIZE, toJob } from '@/lib/careerJobs';
 import { clearImpression, recordFirstPageImpressions } from '@/lib/boardImpressions';
 import { JobQuickLook } from '@/components/job-search/JobQuickLook';
 import { COMPARE_MAX, CompareTray } from '@/components/job-search/CompareTray';
@@ -203,7 +203,6 @@ export function CombinedJobsPanel({
   }, [ensureStarted]);
 
   const pageCount = Math.max(1, Math.ceil(visibleJobs.length / PAGE_SIZE));
-  const maxDays = RECENCY_OPTIONS.find((option) => option.key === recency)!.maxDays;
   useEffect(() => {
     setPage((p) => Math.min(Math.max(1, p), pageCount));
   }, [pageCount, setPage]);
@@ -710,7 +709,7 @@ export function CombinedJobsPanel({
           {hasResult && (repostsFolded > 0 || !collapseReposts) && (
             <p className="text-xs text-muted-foreground" data-testid="jobs-reposts-folded">
               {collapseReposts
-                ? `${repostsFolded} likely ${repostsFolded === 1 ? 'repost' : 'reposts'} (same company, title and city) folded under the first copy.`
+                ? `${repostsFolded} likely ${repostsFolded === 1 ? 'repost' : 'reposts'} grouped with a matching listing.`
                 : 'Showing every copy of reposted roles.'}{' '}
               <button
                 type="button"
@@ -746,14 +745,14 @@ export function CombinedJobsPanel({
           <Radar className="mx-auto mb-3 h-8 w-8" aria-hidden />
           <p className="font-medium text-foreground">No roles match these filters in this window.</p>
           <p className="mx-auto mt-1 max-w-prose text-xs">
-            {maxDays < 30
+            {recency !== '30d'
               ? 'Try a wider date window, or loosen a filter in the search bar above.'
               : 'Loosen a filter in the search bar above, or add another job title.'}
           </p>
           {/* Never a dead end: the widening move, plus the way into the
               filters that produced the empty list. */}
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-            {maxDays < 30 && (
+            {recency !== '30d' && (
               <Button size="sm" className="h-10" onClick={() => setRecency('30d')}>
                 Widen to 30 days
               </Button>

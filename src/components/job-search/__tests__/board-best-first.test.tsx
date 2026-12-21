@@ -72,6 +72,25 @@ beforeEach(() => {
   state.jobs = [];
 });
 
+test('newest first uses timestamps within today, highest score persists across dates and reloads', async () => {
+  const user = userEvent.setup();
+  state.jobs = [
+    row('morning', { date_posted: '2026-12-21T09:00:00Z', match_score: 82 }),
+    row('afternoon', { date_posted: '2026-12-21T14:00:00Z', match_score: 80 }),
+    row('earlier', { days_ago: 2, date_posted: '2026-12-19T15:00:00Z', match_score: 93 }),
+  ];
+  const view = mount();
+  await waitFor(() => expect(cardIds()).toEqual(['afternoon', 'morning']));
+  expect(screen.getByRole('radio', { name: 'Newest first' })).toBeChecked();
+  await user.click(screen.getByRole('radio', { name: 'Highest score' }));
+  await waitFor(() => expect(cardIds()).toEqual(['morning', 'afternoon']));
+  await user.click(screen.getByRole('radio', { name: /^Last 3 days/ }));
+  await waitFor(() => expect(cardIds()).toEqual(['earlier', 'morning', 'afternoon']));
+  view.unmount();
+  mount();
+  expect(screen.getByRole('radio', { name: 'Highest score' })).toBeChecked();
+});
+
 test('weaker matches are hidden behind one line, and the choice is remembered', async () => {
   state.jobs = [...strong(20), row('weak', { match_score: 40 }), row('unlikely', { match_score: 10 })];
   const view = mount();
@@ -144,5 +163,6 @@ test('a strong card passed over on earlier visits sits after the other strong ca
     row('good', { match_score: 70 }),
   ];
   mount();
+  await userEvent.click(screen.getByRole('radio', { name: 'Best match' }));
   await waitFor(() => expect(cardIds()).toEqual(['strong', 'passed', 'good']));
 });

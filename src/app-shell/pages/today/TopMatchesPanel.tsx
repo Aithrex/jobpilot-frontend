@@ -266,7 +266,7 @@ export function TopMatchesPanel() {
     <PanelCard aria-label="Top matches">
       <ZoneHeading
         title="Top matches for you"
-        hint={`${RECENCY_OPTIONS.find((option) => option.key === recency)?.label ?? 'Today'}: ${visibleJobs.length} matching roles. Showing ${rows.length}${sortBy === 'score' ? ', strongest first' : ', newest first'}.`}
+        hint={`${RECENCY_OPTIONS.find((option) => option.key === recency)?.label ?? 'Today'} · ${visibleJobs.length} matching roles. Showing ${rows.length}${sortBy === 'highest' ? ', highest scores first' : sortBy === 'score' ? ', strongest first' : ', newest first'}.`}
         action={exploreLink}
       />
 

@@ -261,6 +261,8 @@ export interface Job extends EmployerPolicyRowFields {
   salary: string;
   employment_type: string;
   date_posted: string;
+  days_ago?: number | null;
+  first_seen_days_ago?: number | null;
   is_remote: boolean;
   h1b_sponsor: boolean;
   contract_friendly?: boolean;
@@ -310,6 +312,10 @@ export interface Job extends EmployerPolicyRowFields {
   // at runtime; declaring them keeps the score-explanation UI type-safe.
   /** Level from title and stated experience requirements. */
   seniority?: CareerPortalSeniority;
+  /** An attainable senior posting keeps its advertised band and stated minimum. */
+  posted_seniority?: 'senior';
+  experience_minimum?: number;
+  description_fingerprint?: string;
   company_type?: CompanyTypeBlock;
   level_estimate?: LevelEstimate | null;
   possible_duplicate_of?: string;
@@ -596,6 +602,10 @@ export interface WorkdayJob extends EmployerPolicyRowFields {
   feasibility_reason?: string;
   /** Level from title and stated experience requirements. */
   seniority?: CareerPortalSeniority;
+  /** An attainable senior posting keeps its advertised band and stated minimum. */
+  posted_seniority?: 'senior';
+  experience_minimum?: number;
+  description_fingerprint?: string;
   h1b_sponsor?: boolean;
   sponsorship?: CareerPortalSponsorship;
   /** Evidence behind the sponsorship band - JD snippet or filings summary. */

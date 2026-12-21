@@ -22,6 +22,11 @@ const renderCard = (job: Job, isNew?: boolean) =>
   );
 
 describe('JobCard: New badge and provisional score', () => {
+  test('posting age stays separate from truncated salary and from New', () => {
+    renderCard({ ...BASE, days_ago: 2, salary: '$100,000–$120,000 plus benefits' }, true);
+    expect(screen.getByText('Posted 2 days ago')).not.toHaveClass('truncate');
+    expect(screen.getByTestId('job-new-badge')).toBeVisible();
+  });
   test('a card new since the last visit says New', () => {
     renderCard(BASE, true);
     expect(screen.getByTestId('job-new-badge')).toHaveTextContent('New');
