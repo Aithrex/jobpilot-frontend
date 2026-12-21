@@ -48,7 +48,14 @@ function openingDate(today: WorkdayJob[], week: WorkdayJob[], titles: readonly s
     const title = ' ' + rolePhrase(jobTitleOf(job)) + ' ';
     return phrases.some(phrase => title.includes(' ' + phrase + ' '));
   };
-  return !today.some(relevant) && week.some(relevant) ? '7d' : 'today';
+  // The merged board can have today's matches from career pages while
+  // every relevant Workday posting is further down the week.
+  const isWorkday = (job: WorkdayJob) =>
+    job.source?.toLowerCase() === 'workday' || job.ats?.toLowerCase() === 'workday';
+  const todayMatches = today.filter(relevant);
+  if (!todayMatches.length) return week.some(relevant) ? '7d' : 'today';
+  return !todayMatches.some(isWorkday) && week.some(job => isWorkday(job) && relevant(job))
+    ? '7d' : 'today';
 }
 
 export interface ForYouFilters {

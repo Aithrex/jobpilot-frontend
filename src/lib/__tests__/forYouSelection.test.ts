@@ -150,6 +150,16 @@ describe('initial date based on visible resume and role matches', () => {
     expect(decide([row('today', { fit, match_score: 50 }), recent])).toBe('today');
   });
 
+  test('today in another catalog cannot mask the weekly Workday matches', () => {
+    const today = row('today', { fit, source: 'Greenhouse' });
+    const older = { ...recent, source: 'Workday' };
+    expect(decide([today, older])).toBe('7d');
+    expect(decide([today, { ...older, score_basis: 'title_only' }])).toBe('today');
+    expect(decide([today, older, row('wd', { fit, ats: 'workday' })])).toBe('today');
+    expect(decide([today, older], { hiddenJobIds: new Set(['recent']) })).toBe('today');
+    expect(selectForYouJobs([today, older], filters({ recency: 'today' })).visibleJobs).toEqual([today]);
+  });
+
   test.each<Partial<WorkdayJob>>([
     { title: 'Sales Engineer' }, { title: 'Software Engineering Manager' },
     { match_score: 49 }, { score_basis: 'title_only' }, { fit: undefined },
