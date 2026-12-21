@@ -709,7 +709,7 @@ export function CombinedJobsPanel({
           {hasResult && (repostsFolded > 0 || !collapseReposts) && (
             <p className="text-xs text-muted-foreground" data-testid="jobs-reposts-folded">
               {collapseReposts
-                ? `${repostsFolded} likely ${repostsFolded === 1 ? 'repost' : 'reposts'} (same company, title and city) folded under the first copy.`
+                ? `${repostsFolded} likely ${repostsFolded === 1 ? 'repost' : 'reposts'} grouped with a matching listing.`
                 : 'Showing every copy of reposted roles.'}{' '}
               <button
                 type="button"

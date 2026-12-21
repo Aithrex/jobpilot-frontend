@@ -159,7 +159,7 @@ export function JobFeedSheet() {
                 <SwitchRow
                   id="sheet-show-reposts"
                   label={`Repeat postings${repostsFolded > 0 ? ` (${repostsFolded})` : ''}`}
-                  hint="The same role posted again by the same company in the same city."
+                  hint="Show similar listings and alternate application links separately."
                   checked={!collapseReposts}
                   onCheckedChange={(v) => setCollapseReposts(!v)}
                 />

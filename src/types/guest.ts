@@ -134,6 +134,9 @@ export interface GuestFitEvidence {
 /** A requirement or hard constraint read off the POSTING (not the resume).
  * `satisfied` absent = the server did not decide; the UI stays neutral. */
 export interface GuestFitConstraint {
+  type?: string;
+  status?: string;
+  detail?: string;
   label?: string;
   text?: string;
   satisfied?: boolean;

@@ -110,6 +110,7 @@ const VIEW_OF_BAND: Record<string, SeniorityView> = {
  *  markers ("Lead Cashier", "Restaurant Shift Manager"), and the early-career
  *  vocabulary covers how large employers really title a graduate pipeline. */
 export function seniorityOf(j: WorkdayJob): string {
+  if (j.posted_seniority) return j.posted_seniority;
   if (j.seniority) return j.seniority;
   const t = (j.title || '').toLowerCase();
   if (/\b(intern|internship|co-?op|summer analyst)\b/.test(t)) return 'intern';

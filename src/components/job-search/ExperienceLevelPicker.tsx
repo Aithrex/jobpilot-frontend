@@ -66,28 +66,30 @@ export function ExperienceCountBreakdown({
   /** Set the total in ink, as the board's headline count. */
   emphasis?: boolean;
 }) {
-  const { seniorityLevels, includeUnknown = true, levelCounts: counts, visibleJobs } = useCombinedJobsCtx();
+  const { seniorityLevels, includeUnknown = true, levelCounts: counts, visibleJobs, attainableCount } = useCombinedJobsCtx();
   const total = `${visibleJobs.length} role${visibleJobs.length === 1 ? '' : 's'}`;
   const parts = seniorityLevels.map((level) => `${counts[level]} ${SHORT[level]}`);
+  if (attainableCount) parts.push(`${attainableCount} Senior within your experience`);
   if (includeUnknown) parts.push(`${counts.unknown} with no level stated`);
   const rest = seniorityLevels.length
     ? `: ${parts.join(', ')}`
     : !includeUnknown ? ` with a stated level` : ` across all levels, including ${counts.unknown} with no level stated`;
 
+  const estimated = includeUnknown ? visibleJobs.filter(job => job.level_estimate && (!job.seniority || job.seniority === 'unknown')).length : 0;
   return (
     <p aria-label="Experience count breakdown" className={cn('text-xs leading-relaxed text-muted-foreground', className)}>
       <span className={emphasis ? 'font-semibold text-foreground' : undefined}>{total}</span>
-      {rest}
+      {rest}{estimated > 0 && ` (${estimated} estimated)`}
     </p>
   );
 }
 
 /** The checklist itself. Rendered in the board popover and in the drawer. */
 export function ExperienceLevelList({ className }: { className?: string }) {
-  const { seniorityLevels, includeUnknown = true, setSeniorityLevels, resetSeniorityLevels, experienceView, levelCounts: counts } =
+  const { seniorityLevels, includeUnknown = true, includeAttainable = true, setSeniorityLevels, resetSeniorityLevels, experienceView, levelCounts: counts } =
     useCombinedJobsCtx();
   const mine = experienceView?.levels ?? [];
-  const isMine = includeUnknown && mine.length > 0 && sameLevels(seniorityLevels, mine);
+  const isMine = includeAttainable && includeUnknown && mine.length > 0 && sameLevels(seniorityLevels, mine);
 
   const toggle = (level: SeniorityLevel, on: boolean) => {
     const next = on
@@ -129,7 +131,7 @@ export function ExperienceLevelList({ className }: { className?: string }) {
       <fieldset>
         <legend className="sr-only">Experience levels to show</legend>
         <ExperienceCountBreakdown className="mb-1 font-medium text-foreground" />
-        <p className="mb-2 text-caption-sm text-muted-foreground">Your preferences and resume set the default. We use job titles and experience requirements to determine the level of each role. Counts reflect your dates and other filters.</p>
+        <p className="mb-2 text-caption-sm text-muted-foreground">Your preferences and resume set the default. We use job titles and experience requirements to determine the level of each role. Your default also includes senior roles when their stated minimum fits your experience. Choose levels manually to filter by grade.</p>
         <ul className="space-y-1">
           {SENIORITY_LEVELS.map((level) => {
             const checked = seniorityLevels.includes(level);
@@ -200,9 +202,9 @@ export function ExperienceLevelList({ className }: { className?: string }) {
 /** The Experience segment of the search bar: what is applied, at a glance,
  *  and the checklist behind it. */
 export function ExperienceLevelPicker() {
-  const { seniorityLevels, includeUnknown = true, experienceView } = useCombinedJobsCtx();
+  const { seniorityLevels, includeUnknown = true, includeAttainable = true, experienceView } = useCombinedJobsCtx();
   const mine = experienceView?.levels ?? [];
-  const isMine = includeUnknown && mine.length > 0 && sameLevels(seniorityLevels, mine);
+  const isMine = includeAttainable && includeUnknown && mine.length > 0 && sameLevels(seniorityLevels, mine);
   const changed = !includeUnknown || (mine.length > 0 ? !isMine : seniorityLevels.length > 0);
 
   return (

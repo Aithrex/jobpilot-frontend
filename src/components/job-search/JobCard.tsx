@@ -643,6 +643,14 @@ export function JobCard({
             </button>
           </div>
 
+          {job.fit?.hard_constraints?.map((check, i) => {
+            if (!check || typeof check === 'string' || !check.detail) return null;
+            const relevant = (check.status === 'unknown' && (check.type === 'enrollment' || check.type === 'citizenship')) ||
+              (check.status === 'missing' && check.type === 'occupation_evidence');
+            return relevant ? (
+              <p key={i} className="text-caption-sm leading-snug text-muted-foreground">{check.detail}</p>
+            ) : null;
+          })}
           {note && (
             <p className="truncate text-caption-sm font-medium text-ink-muted" data-testid="job-note">
               {note}
@@ -657,7 +665,7 @@ export function JobCard({
                 </span>
               )}
               {repostCount > 0 && (
-                <span>Reposted {repostCount === 1 ? 'once' : `${repostCount} times`}</span>
+                <span>{repostCount} similar {repostCount === 1 ? 'posting' : 'postings'} grouped</span>
               )}
             </p>
           )}

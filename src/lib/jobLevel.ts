@@ -39,7 +39,7 @@ const SHORT: Record<LevelEstimate['level'], string> = {
   staff: 'Staff+',
 };
 
-type LevelJob = Pick<WorkdayJob, 'seniority' | 'title' | 'level_estimate' | 'score_basis' | 'level_checked'>;
+type LevelJob = Pick<WorkdayJob, 'posted_seniority' | 'experience_minimum' | 'seniority' | 'title' | 'level_estimate' | 'score_basis' | 'level_checked'>;
 
 export function withDescriptionLevel<T extends LevelJob>(job: T, detail?: DescriptionLevel): T {
   if (!detail?.seniority || (job.seniority && job.seniority !== 'unknown' && job.score_basis !== 'title_only')) return job;
@@ -55,6 +55,14 @@ export function withDescriptionLevel<T extends LevelJob>(job: T, detail?: Descri
 export function jobLevelLabel(original: LevelJob, detail?: DescriptionLevel): JobLevelLabel {
   const job = withDescriptionLevel(original, detail);
   const view = seniorityViewOf(job as WorkdayJob);
+  if (job.posted_seniority === 'senior' && typeof job.experience_minimum === 'number') {
+    const minimum = job.experience_minimum;
+    return {
+      kind: 'stated',
+      text: `Senior · ${minimum}+ ${minimum === 1 ? 'year' : 'years'}`,
+      title: 'The posting has a senior title or grade. Its minimum experience fits your profile.',
+    };
+  }
   if (view !== 'unknown') {
     return { kind: 'stated', text: NAME[view], title: `${NAME[view]}, from the posting` };
   }

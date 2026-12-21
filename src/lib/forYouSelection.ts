@@ -67,6 +67,8 @@ export interface ForYouFilters {
   seniorityLevels: SeniorityLevel[];
   /** Estimates count as unknown. Include them by default. */
   includeUnknown?: boolean;
+  /** Only the personalized default may include higher titles with an attainable minimum. */
+  includeAttainable?: boolean;
   minScore: number;
   sponsorFilter: 'all' | 'friendly' | 'proven';
   showApplied: boolean;
@@ -133,7 +135,7 @@ export function isNewSince(job: Pick<WorkdayJob, 'first_seen_at'>, seenThrough: 
  *  - its score is provisional (`score_basis: 'title_only'`): the description
  *    has not been read, so the low number is not yet the verdict;
  *  - it is one of the user's top `ALWAYS_KEEP_TOP_MATCHES` real verdicts in
- *    `rows`, so someone whose best scores are all low still sees their best.
+ *    `rows` and has no explicit occupational mismatch.
  * An unscored row is never folded: there is nothing to judge it by.
  */
 export function foldedWeakerMatches(rows: readonly WorkdayJob[]): Set<WorkdayJob> {
@@ -145,7 +147,10 @@ export function foldedWeakerMatches(rows: readonly WorkdayJob[]): Set<WorkdayJob
       .sort((a, b) => (b.match_score ?? 0) - (a.match_score ?? 0))
       .slice(0, ALWAYS_KEEP_TOP_MATCHES),
   );
-  return new Set(candidates.filter((job) => !top.has(job)));
+  // A thin feed should not promote a confirmed specialty gap as a top match.
+  return new Set(candidates.filter(job => !top.has(job) || job.fit?.hard_constraints?.some(c =>
+    typeof c === 'object' && c?.type === 'occupation_evidence' && c.status === 'missing',
+  )));
 }
 
 /** One population for For you, its facets, and Home's preview. Each facet
@@ -183,7 +188,12 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
     (showApplied || !isApplied(job)),
   );
   const atLevel = (job: WorkdayJob, levels = seniorityLevels) =>
-    (includeUnknown || seniorityViewOf(job) !== 'unknown') && matchesSeniorityLevels(job, levels);
+    (includeUnknown || seniorityViewOf(job) !== 'unknown') && (
+      matchesSeniorityLevels(job, levels) ||
+      (filters.includeAttainable && job.posted_seniority === 'senior' &&
+        typeof job.experience_minimum === 'number' && (job.seniority === 'mid' || job.seniority === 'entry') &&
+        levels.includes(job.seniority))
+    );
   const companyFilterOn = !!companies && companies.size > 0;
   // Existing browser preferences were saved by display name. Keep them
   // selected and removable until the user clears the old selection.
@@ -195,11 +205,30 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
     ? beforeCompany.filter((job) => companies!.has(facetKey(job)))
     : beforeCompany;
 
+  // Keep every destination in the source list. Only group matching full bodies
+  // at the same title and location, after filtering out hidden/applied jobs.
+  const copies = new Map<WorkdayJob, string>();
+  const order = new Map<WorkdayJob, number>();
+  if (collapseReposts) {
+    const seen = new Map<string, WorkdayJob>();
+    for (const job of beforeCompany) {
+      if (!job.description_fingerprint || !job.location || job.location === 'Not specified' ||
+          !jobTitleOf(job) || job.score_basis === 'title_only') continue;
+      const key = JSON.stringify([job.description_fingerprint, jobTitleOf(job), job.location, job.country_code]);
+      const other = seen.get(key);
+      if (!other) seen.set(key, job);
+      else {
+        copies.set(other, key);
+        copies.set(job, key);
+      }
+    }
+    sortJobsByMode([...copies.keys()], sortBy, { isApplied, isPassedOver }).forEach((job, i) => order.set(job, i));
+  }
   const foldReposts = (rows: WorkdayJob[]) => {
     const repostCounts = new Map<string, number>();
-    if (!collapseReposts || !rows.some(isFoldedRepost)) return { shown: rows, repostCounts };
+    if (!collapseReposts || (!copies.size && !rows.some(isFoldedRepost))) return { shown: rows, repostCounts };
     const present = new Map(rows.map(job => [job.job_id, job]));
-    const shown = rows.filter(job => {
+    const originals = rows.filter(job => {
       const parent = job.possible_duplicate_of;
       if (!parent) return true;
       const original = present.get(parent);
@@ -213,6 +242,23 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
         if (link && other && link !== other) return true;
       }
       repostCounts.set(parent, (repostCounts.get(parent) ?? 0) + 1);
+      return false;
+    });
+    if (!copies.size) return { shown: originals, repostCounts };
+    const best = new Map<string, WorkdayJob>();
+    for (const job of originals) {
+      const key = copies.get(job);
+      if (!key) continue;
+      const other = best.get(key);
+      if (!other || order.get(job)! < order.get(other)!) best.set(key, job);
+    }
+    const shown = originals.filter(job => {
+      const key = copies.get(job);
+      const primary = key && best.get(key);
+      if (!primary || primary === job) return true;
+      const total = (repostCounts.get(primary.job_id) ?? 0) + 1 + (repostCounts.get(job.job_id) ?? 0);
+      repostCounts.set(primary.job_id, total);
+      repostCounts.delete(job.job_id);
       return false;
     });
     return { shown, repostCounts };
@@ -307,6 +353,8 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
     recencyCounts,
     initialRecency: openingDate(today, week, filters.preferredTitles ?? []),
     levelCounts,
+    attainableCount: seniorityLevels.length && !seniorityLevels.includes('senior')
+      ? current.shown.filter(job => job.posted_seniority === 'senior').length : 0,
     /** Weaker matches in this window: folded away now, or shown because the
      *  user asked. Drives "N weaker matches hidden. Show them". */
     weakerMatchCount: current.weakerCount,

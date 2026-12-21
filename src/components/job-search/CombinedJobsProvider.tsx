@@ -195,6 +195,7 @@ interface CombinedJobsContextValue extends CombinedJobsController, ReturnType<ty
    *  own (`experienceView`); a deliberate change is remembered. */
   seniorityLevels: SeniorityLevel[];
   includeUnknown: boolean;
+  includeAttainable: boolean;
   setSeniorityLevels: (v: SeniorityLevel[], includeUnknown?: boolean) => void;
   /** Back to the candidate's own levels. */
   resetSeniorityLevels: () => void;
@@ -275,6 +276,7 @@ export function CombinedJobsProvider({ children }: { children: React.ReactNode }
   // 2026-10-02, and every current user is early-career: a zero-year user's
   // first screen held an architect role and two executive ones.
   const { experienceView, resumeSync, undoResumeSync, syncRevision } = useJobTitles(started);
+  const [includeAttainable, setIncludeAttainable] = useState(() => !readSeniorityOverride());
   const [includeUnknown, setIncludeUnknown] = useState(() => readSeniorityOverride()?.includeUnknown ?? true);
   const [seniorityLevels, setSeniorityState] = useState<SeniorityLevel[]>(
     () => readSeniorityOverride()?.levels ?? [],
@@ -283,17 +285,20 @@ export function CombinedJobsProvider({ children }: { children: React.ReactNode }
     if (!experienceView) return;
     const saved = readSeniorityOverride();
     if (saved && saved.basis === basisOf(experienceView)) {
+      setIncludeAttainable(false);
       setSeniorityState(saved.levels);
       setIncludeUnknown(saved.includeUnknown);
       return;
     }
     if (saved) writeSeniorityOverride(null); // the default moved under it
+    setIncludeAttainable(true);
     setSeniorityState(experienceView.levels);
     setIncludeUnknown(true);
   }, [experienceView]);
   const setSeniorityLevels = useCallback(
     (levels: SeniorityLevel[], unknown = includeUnknown) => {
       const ordered = SENIORITY_LEVELS.filter((l) => levels.includes(l));
+      setIncludeAttainable(false);
       setSeniorityState(ordered);
       setIncludeUnknown(unknown);
       writeSeniorityOverride({ levels: ordered, includeUnknown: unknown, basis: basisOf(experienceView) });
@@ -302,6 +307,7 @@ export function CombinedJobsProvider({ children }: { children: React.ReactNode }
   );
   const resetSeniorityLevels = useCallback(() => {
     writeSeniorityOverride(null);
+    setIncludeAttainable(true);
     setSeniorityState(experienceView?.levels ?? []);
     setIncludeUnknown(true);
   }, [experienceView]);
@@ -385,10 +391,11 @@ export function CombinedJobsProvider({ children }: { children: React.ReactNode }
   const preferredTitles = feed.lastScanTitles?.length ? feed.lastScanTitles
     : feed.titles?.length ? feed.titles : feed.resumeTitles;
   const selection = useMemo(() => selectForYouJobs(jobs, {
+    includeAttainable,
     preferredTitles, recency, search, seniorityLevels, includeUnknown, minScore, sponsorFilter, showApplied, sortBy,
     hiddenJobIds, getJobStatus, showWeaker, seenThrough, newOnly, isPassedOver,
     companies, collapseReposts, place,
-  }), [jobs, preferredTitles, recency, search, seniorityLevels, includeUnknown, minScore, sponsorFilter,
+  }), [jobs, includeAttainable, preferredTitles, recency, search, seniorityLevels, includeUnknown, minScore, sponsorFilter,
     showApplied, sortBy, hiddenJobIds, getJobStatus, showWeaker, seenThrough, newOnly,
     isPassedOver, companies, collapseReposts, place]);
 
@@ -564,6 +571,7 @@ export function CombinedJobsProvider({ children }: { children: React.ReactNode }
     setRecency,
     seniorityLevels,
     includeUnknown,
+    includeAttainable,
     setSeniorityLevels,
     resetSeniorityLevels,
     experienceView,

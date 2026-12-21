@@ -232,3 +232,34 @@ test('distinct eligible application links stay visible while tracking variants f
   expect(result.repostsFolded).toBe(1);
   expect(result.recencyCounts.today).toBe(2);
 });
+
+describe('Evidence on personalized boards', () => {
+  test('preserves attainable senior roles on my board and respects an explicit level filter', () => {
+    const job = row('senior', { seniority: 'mid', posted_seniority: 'senior', experience_minimum: 3 });
+    const mine = selectForYouJobs([job], filters({ includeAttainable: true }));
+    expect(mine.visibleJobs).toEqual([job]);
+    expect(mine.levelCounts).toMatchObject({ mid: 0, senior: 1 });
+    expect(selectForYouJobs([job], filters()).visibleJobs).toEqual([]);
+    expect(selectForYouJobs([job], filters({ seniorityLevels: ['senior'] })).visibleJobs).toEqual([job]);
+  });
+
+  test('groups exact descriptions only at the same place after filters, with a reversible toggle', () => {
+    const base = { description_fingerprint: 'a'.repeat(40), location: 'Chicago, IL',
+      fit: { score_version: 'fit-v2.18', eligibility: 'eligible' as const } };
+    const jobs = [row('older', { ...base, days_ago: 1 }), row('new', { ...base, company: 'Other brand' }),
+      row('other city', { ...base, location: 'Austin, TX' }), row('other JD', { ...base, description_fingerprint: 'b'.repeat(40) })];
+    const result = selectForYouJobs(jobs, filters({ collapseReposts: true, sortBy: 'posted', recency: '3d' }));
+    expect(result.visibleJobs.map(j => j.job_id)).toEqual(['new', 'other city', 'other JD']);
+    expect(result.repostCounts.get('new')).toBe(1);
+    expect(result.recencyCounts.today).toBe(3);
+    expect(selectForYouJobs(jobs, filters({ recency: '3d' })).visibleJobs).toHaveLength(4);
+    expect(selectForYouJobs(jobs, filters({ collapseReposts: true, search: 'other brand' })).visibleJobs[0].job_id).toBe('new');
+  });
+
+  test('a confirmed specialty gap can be expanded even on a thin board', () => {
+    const job = row('a', { match_score: 49, fit: { score_version: 'fit-v2.18',
+      hard_constraints: [{ type: 'occupation_evidence', status: 'missing' }] } });
+    expect(selectForYouJobs([job], filters()).weakerMatchCount).toBe(1);
+    expect(selectForYouJobs([job], filters({ showWeaker: true })).visibleJobs).toEqual([job]);
+  });
+});
