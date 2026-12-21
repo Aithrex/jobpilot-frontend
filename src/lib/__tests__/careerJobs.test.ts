@@ -334,6 +334,11 @@ describe('applyUrlKey - the same posting under a new card id', () => {
 });
 
 describe('posted label and chips share one number', () => {
+  test('labels a first sighting honestly even if a vendor label has gone stale', () => {
+    expect(postedAgeLabel({ days_ago: null, first_seen_days_ago: 2, posted_text: 'Posted today' }))
+      .toBe('First seen 2 days ago');
+    expect(postedAgeLabel({ days_ago: 2, first_seen_days_ago: 0 })).toBe('Posted 2 days ago');
+  });
   test('the label is built from days_ago, not the vendor text frozen at scan time', () => {
     expect(postedAgeLabel({ days_ago: 0, posted_text: 'Posted Yesterday' })).toBe('Posted today');
     expect(postedAgeLabel({ days_ago: 1, posted_text: 'Posted Today' })).toBe('Posted yesterday');

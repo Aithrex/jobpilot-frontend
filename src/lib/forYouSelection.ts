@@ -10,6 +10,7 @@ import {
   seniorityViewOf,
   SENIORITY_LEVELS,
   sortJobsByMode,
+  type BoardSort,
   type SeniorityLevel,
 } from '@/lib/careerJobs';
 import { fitBandOf, isFitScored, isWeakerFit } from '@/components/job-search/fitBands';
@@ -69,7 +70,7 @@ export interface ForYouFilters {
   minScore: number;
   sponsorFilter: 'all' | 'friendly' | 'proven';
   showApplied: boolean;
-  sortBy: 'score' | 'newest';
+  sortBy: BoardSort;
   hiddenJobIds: Set<string>;
   getJobStatus: (jobId: string, applyLink?: string) => string | null;
   /** Show weak and unlikely matches too. Default (false/absent): folded away,

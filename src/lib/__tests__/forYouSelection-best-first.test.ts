@@ -73,7 +73,7 @@ describe('weaker matches fold away by default', () => {
 
   test('the best 20 are counted among cards passing the other filters, per window', () => {
     const today = Array.from({ length: 5 }, (_, i) => row(`t${i}`, { match_score: 30 + i }));
-    const older = Array.from({ length: 30 }, (_, i) => row(`o${i}`, { match_score: 45, days_ago: 3 }));
+    const older = Array.from({ length: 30 }, (_, i) => row(`o${i}`, { match_score: 45, days_ago: 2 }));
     const result = selectForYouJobs([...today, ...older], filters());
     // Today holds 5 weak cards and they ARE the best Today has.
     expect(result.visibleJobs).toHaveLength(5);

@@ -97,14 +97,36 @@ describe('Today and Yesterday are single days - no card in both', () => {
   });
 
   test('the wider windows still include today, so no role is lost', () => {
-    expect(ids('3d')).toEqual(['d2', 'd3', 'seen-today', 'seen-yesterday', 't1', 't2', 'y1', 'y2', 'y3']);
+    expect(ids('3d')).toEqual(['d2', 'seen-today', 'seen-yesterday', 't1', 't2', 'y1', 'y2', 'y3']);
     expect(ids('7d')).toHaveLength(jobs.length);
   });
 
   test('chip counts match what each chip lists', () => {
     const { recencyCounts } = selectForYouJobs(jobs, filters());
-    expect(recencyCounts).toEqual({ today: 3, yesterday: 4, '3d': 9, '7d': 10, '30d': 10 });
+    expect(recencyCounts).toEqual({ today: 3, yesterday: 4, '3d': 8, '7d': 10, '30d': 10 });
   });
+});
+
+test.each([3, 7, 30] as const)('last %i days counts today as day one', days => {
+  const jobs = [row('inside', { days_ago: days - 1 }), row('outside', { days_ago: days })];
+  expect(selectForYouJobs(jobs, filters({recency: `${days}d` as const})).visibleJobs).toEqual([jobs[0]]);
+});
+
+test('explicit ordering is monotonic across sources and pages, even with many jobs from one board', () => {
+  const jobs = Array.from({ length: 45 }, (_, i) => row(String(i), {
+    days_ago: i % 3, match_score: 99 - i, score_version: 'fit-v2.17', tenant: i < 30 ? 'first' : 'second',
+    board_kind: i === 0 ? 'marketplace' : undefined,
+  }));
+  const result = (sortBy: ForYouFilters['sortBy']) =>
+    selectForYouJobs(jobs, filters({ recency: '3d', sortBy })).visibleJobs;
+  expect(result('highest').map(j => j.match_score)).toEqual(jobs.map(j => j.match_score));
+  expect(result('posted').map(j => j.days_ago)).toEqual(jobs.map(j => j.days_ago).sort());
+});
+
+test('highest score leaves unscored rows last even when they carry a legacy number', () => {
+  const jobs = [row('unknown', { match_score: 99 }), row('scored', { match_score: 60, score_version: 'fit-v2.17' })];
+  expect(selectForYouJobs(jobs, filters({ sortBy: 'highest' })).visibleJobs.map(j => j.job_id))
+    .toEqual(['scored', 'unknown']);
 });
 
 test('a filtered original cannot hide an eligible repost', () => {

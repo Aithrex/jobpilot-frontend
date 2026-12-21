@@ -261,6 +261,8 @@ export interface Job extends EmployerPolicyRowFields {
   salary: string;
   employment_type: string;
   date_posted: string;
+  days_ago?: number | null;
+  first_seen_days_ago?: number | null;
   is_remote: boolean;
   h1b_sponsor: boolean;
   contract_friendly?: boolean;

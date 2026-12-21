@@ -1,4 +1,4 @@
-import { fitBandRankOf } from '@/components/job-search/fitBands';
+import { fitBandRankOf, isFitScored } from '@/components/job-search/fitBands';
 import { APPLIED_PIPELINE_STATUSES } from '@/lib/savedJobs';
 import type { Job, WorkdayJob, WorkdayRecency } from '@/types/jobs';
 
@@ -27,9 +27,9 @@ export const RECENCY_OPTIONS: Array<{
 }> = [
   { key: 'today', label: 'Today', minDays: 0, maxDays: 0 },
   { key: 'yesterday', label: 'Yesterday', minDays: 1, maxDays: 1 },
-  { key: '3d', label: 'Last 3 days', minDays: 0, maxDays: 3 },
-  { key: '7d', label: 'Last 7 days', minDays: 0, maxDays: 7 },
-  { key: '30d', label: 'Last 30 days', minDays: 0, maxDays: 30 },
+  { key: '3d', label: 'Last 3 days', minDays: 0, maxDays: 2 },
+  { key: '7d', label: 'Last 7 days', minDays: 0, maxDays: 6 },
+  { key: '30d', label: 'Last 30 days', minDays: 0, maxDays: 29 },
 ];
 
 /** The one label for a posting's age, built from the SAME number the recency
@@ -37,12 +37,13 @@ export const RECENCY_OPTIONS: Array<{
  *  vendor's own `posted_text` ("Posted Today") is frozen at scan time and
  *  goes stale overnight; it is used only when there is no number - an
  *  undated row's "First seen ..." reading. */
-export function postedAgeLabel(j: { days_ago?: number | null; posted_text?: string }): string {
-  const days = j.days_ago;
+export function postedAgeLabel(j: Pick<WorkdayJob, 'days_ago' | 'first_seen_days_ago' | 'posted_text'>): string {
+  const days = recencyAgeOf(j);
+  const prefix = j.days_ago == null ? 'First seen' : 'Posted';
   if (typeof days === 'number' && Number.isFinite(days)) {
-    if (days <= 0) return 'Posted today';
-    if (days === 1) return 'Posted yesterday';
-    return `Posted ${Math.round(days)} days ago`;
+    if (days <= 0) return `${prefix} today`;
+    if (days === 1) return `${prefix} yesterday`;
+    return `${prefix} ${Math.round(days)} days ago`;
   }
   return (j.posted_text || '').trim();
 }
@@ -327,6 +328,24 @@ export type SortJobsOptions = {
  *  rows sort last. */
 const ageForSort = (j: WorkdayJob) => recencyAgeOf(j) ?? Number.POSITIVE_INFINITY;
 
+export type BoardSort = 'posted' | 'highest' | 'score';
+
+// Explicit sorts keep the order the user chose across page boundaries.
+// Day buckets follow the viewer's timezone. A date without a clock has
+// no intraday ordering, so those ties fall back to the match score.
+function orderedCards(jobs: WorkdayJob[], byScore: boolean) {
+  const rows = jobs.map(job => {
+    const raw = job.days_ago == null ? job.first_seen_at : job.date_posted;
+    const time = raw && /T\d{2}:\d{2}/.test(raw) ? Date.parse(raw) : NaN;
+    return { job, age: ageForSort(job), time: Number.isFinite(time) ? time : 0,
+      score: isFitScored(job) ? (job.match_score ?? -1) : -1, seen: Number(job.days_ago == null) };
+  });
+  rows.sort((a, b) =>
+    (byScore ? b.score - a.score : 0) ||
+    a.age - b.age || a.seen - b.seen || b.time - a.time || b.score - a.score);
+  return rows.map(row => row.job);
+}
+
 /** Stable Best match / Newest ordering for the merged multi-ATS feed.
  *
  *  Both modes keep the reachability tiers first: open first-party, open
@@ -340,9 +359,10 @@ const ageForSort = (j: WorkdayJob) => recencyAgeOf(j) ?? Number.POSITIVE_INFINIT
  *  then newest (undated last), then the higher score. */
 export function sortJobsByMode(
   jobs: WorkdayJob[],
-  sortBy: 'score' | 'newest',
+  sortBy: BoardSort | 'newest',
   opts?: SortJobsOptions,
 ): WorkdayJob[] {
+  if (sortBy === 'posted' || sortBy === 'highest') return orderedCards(jobs, sortBy === 'highest');
   const appliedOf = opts?.isApplied ?? (() => false);
   // Tiers, most-reachable first. `sponsorship_demoted` is set by the server
   // only for a user who declared they need sponsorship, and only on rows the
