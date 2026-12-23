@@ -269,6 +269,7 @@ export interface Job extends EmployerPolicyRowFields {
   source?: string;
   posted_text?: string;
   match_score: number;
+  matched_resume?: { resume_id: string; filename: string };
   matched_skills: string[];
   missing_skills: string[];
   // Scam-shield: deterministic trust assessment attached to every search result
@@ -564,6 +565,7 @@ export interface WorkdayJob extends EmployerPolicyRowFields {
   employment_type?: string;
   source?: string;
   match_score?: number;
+  matched_resume?: Job['matched_resume'];
   matched_skills?: string[];
   missing_skills?: string[];
   /** `fit_score.FIT_SCORE_VERSION` - set by `_score_jobs` on the final payload
