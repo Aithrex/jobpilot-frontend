@@ -298,15 +298,16 @@ export function isAppliedPipelineStatus(status: string | null | undefined): bool
   return APPLIED_PIPELINE_STATUSES.has(String(status).toLowerCase());
 }
 
-/** A merged row is "better" if it has the higher match score; description
- *  richness is only a tiebreaker. Preferring a long JD from one ATS over a
- *  higher-scored short row from another made Best match look broken across
- *  Workday / Careers / MNC duplicates. First-party employers always beat
- *  marketplace boards when scores would otherwise prefer Jobgether. */
+/** Keep the winning row intact so its evidence, score and resume travel together. */
 function isBetter(candidate: WorkdayJob, current: WorkdayJob): boolean {
   const cMarket = isMarketplaceListing(candidate);
   const curMarket = isMarketplaceListing(current);
   if (cMarket !== curMarket) return !cMarket;
+  const preview = (job: WorkdayJob) => job.score_basis === 'title_only';
+  if (preview(candidate) !== preview(current)) return !preview(candidate);
+  const version = (job: WorkdayJob) => job.fit?.score_version || '';
+  const delta = version(candidate).localeCompare(version(current), 'en', { numeric: true });
+  if (delta) return delta > 0;
   const cScore = candidate.match_score ?? 0;
   const curScore = current.match_score ?? 0;
   if (cScore !== curScore) return cScore > curScore;
@@ -524,7 +525,7 @@ export function mergeJobs(...lists: WorkdayJob[][]): WorkdayJob[] {
   const map = new Map<string, WorkdayJob>();
   for (const list of lists) {
     for (const j of list) {
-      const composite = `${norm(j.company)}::${norm(jobTitleOf(j))}::${norm(j.location)}`;
+      const composite = `${j.canonical_employer_id || norm(j.company)}::${norm(jobTitleOf(j))}::${norm(j.location)}`;
       const link = applyUrlKey(j.apply_link);
       const key = link && composite !== '::::' ? `${composite}::${link}` : j.job_id;
       const existing = map.get(key);

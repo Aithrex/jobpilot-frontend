@@ -151,7 +151,7 @@ test('confirmed levels only applies consistently to all facets, including estima
 });
 
 test('new-only count includes a new copy when the original was already seen', () => {
-  const jobs = [row('old'), row('fresh', { possible_duplicate_of: 'old', first_seen_at: '2026-12-12T10:00:00Z' })];
+  const jobs = [row('old'), row('fresh', { possible_duplicate_of: 'old', apply_link: 'https://example.com/jobs/old?utm_source=feed', first_seen_at: '2026-12-12T10:00:00Z' })];
   const params = filters({ collapseReposts: true, seenThrough: '2026-12-11T10:00:00Z' });
   const all = selectForYouJobs(jobs, params);
   expect(all.newCount).toBe(1);
@@ -233,6 +233,20 @@ test('distinct eligible application links stay visible while tracking variants f
   expect(result.recencyCounts.today).toBe(2);
 });
 
+test('fingerprint grouping preserves separate employers and application destinations', () => {
+  const shared = { description_fingerprint: 'c'.repeat(40), location: 'Seattle',
+    fit: { score_version: 'fit-v2.22', eligibility: 'eligible' as const } };
+  const first = row('10633909', shared);
+  const second = row('10633910', { ...shared, possible_duplicate_of: first.job_id });
+  const third = row('10633912', shared);
+  const copy = row('copy', { ...shared, apply_link: first.apply_link + '?utm_medium=email' });
+  const other = row('other', { ...shared, company: 'Another employer', apply_link: first.apply_link });
+  const view = selectForYouJobs([first, second, third, copy, other], filters({ collapseReposts: true }));
+  expect(view.visibleJobs).toHaveLength(4);
+  expect(view.repostsFolded).toBe(1);
+  expect(view.recencyCounts.today).toBe(4);
+});
+
 describe('Evidence on personalized boards', () => {
   test('preserves attainable senior roles on my board and respects an explicit level filter', () => {
     const job = row('senior', { seniority: 'mid', posted_seniority: 'senior', experience_minimum: 3 });
@@ -246,7 +260,8 @@ describe('Evidence on personalized boards', () => {
   test('groups exact descriptions only at the same place after filters, with a reversible toggle', () => {
     const base = { description_fingerprint: 'a'.repeat(40), location: 'Chicago, IL',
       fit: { score_version: 'fit-v2.18', eligibility: 'eligible' as const } };
-    const jobs = [row('older', { ...base, days_ago: 1 }), row('new', { ...base, company: 'Other brand' }),
+    const jobs = [row('older', { ...base, days_ago: 1, company: 'Other brand', apply_link: 'https://example.com/jobs/new?utm_medium=email' }),
+      row('new', { ...base, company: 'Other brand' }),
       row('other city', { ...base, location: 'Austin, TX' }), row('other JD', { ...base, description_fingerprint: 'b'.repeat(40) })];
     const result = selectForYouJobs(jobs, filters({ collapseReposts: true, sortBy: 'posted', recency: '3d' }));
     expect(result.visibleJobs.map(j => j.job_id)).toEqual(['new', 'other city', 'other JD']);
