@@ -154,6 +154,7 @@ describe('JobCard fit verdict', () => {
   test('Why this score opens a scrollable panel with the full receipts', async () => {
     renderCard({
       ...scoredRow(50),
+      matched_resume: { resume_id: 'test', filename: 'Backend.pdf' },
       matched_skills: ['typescript', 'react', 'postgresql'],
       missing_skills: [
         'python', 'java', 'fastapi', 'flask', 'django',
@@ -163,6 +164,7 @@ describe('JobCard fit verdict', () => {
     await userEvent.click(screen.getByRole('button', { name: /why this score/i }));
     expect(await screen.findByText(/asked for, not evidenced \(8\)/i)).toBeInTheDocument();
     expect(screen.getByText(/scored 0-100 against the requirements/i)).toBeInTheDocument();
+    expect(screen.getByText('Backend.pdf')).toBeInTheDocument();
     const scroller = screen.getByText(/asked for, not evidenced \(8\)/i).closest('.overflow-y-auto');
     expect(scroller).toBeTruthy();
   });

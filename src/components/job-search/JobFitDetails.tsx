@@ -164,6 +164,11 @@ export function JobFitDetails({ job, className }: JobFitDetailsProps) {
             </span>
           )}
         </div>
+        {scored && job.matched_resume?.filename && (
+          <p className="break-words text-caption text-muted-foreground">
+            Scored against <span className="font-medium text-foreground">{job.matched_resume.filename}</span>
+          </p>
+        )}
         <p className="text-caption leading-relaxed text-muted-foreground">{band.meaning}</p>
         {scored && (
           <p className="text-caption leading-relaxed text-muted-foreground" data-testid="fit-not-odds">

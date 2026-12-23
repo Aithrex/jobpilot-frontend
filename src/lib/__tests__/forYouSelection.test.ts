@@ -256,6 +256,22 @@ describe('Evidence on personalized boards', () => {
     expect(selectForYouJobs(jobs, filters({ collapseReposts: true, search: 'other brand' })).visibleJobs[0].job_id).toBe('new');
   });
 
+  test.each(['posted', 'score', 'highest'] as const)('keeps clear conflicts out of a thin board sorted by %s', sortBy => {
+    const base = { score_version: 'fit-v2.20' };
+    const jobs = [
+      row('weak', { match_score: 42, fit: base }),
+      row('wrong', { match_score: 29, fit: { ...base, eligibility: 'ineligible' } }),
+      row('different', { match_score: 55, fit: { ...base, role_alignment: { tier: 'unrelated', cross_domain: true } } }),
+      row('specialty', { score_basis: 'title_only', match_score: 40, fit: { ...base,
+        hard_constraints: [{ type: 'occupation_evidence', status: 'missing' }] } }),
+    ];
+    const result = selectForYouJobs(jobs, filters({ sortBy }));
+    expect(result.visibleJobs.map(j => j.job_id)).toEqual(['weak']);
+    expect(result.recencyCounts.today).toBe(1);
+    expect(result.weakerMatchCount).toBe(3);
+    expect(selectForYouJobs(jobs, filters({ sortBy, showWeaker: true })).visibleJobs).toHaveLength(4);
+  });
+
   test('a confirmed specialty gap can be expanded even on a thin board', () => {
     const job = row('a', { match_score: 49, fit: { score_version: 'fit-v2.18',
       hard_constraints: [{ type: 'occupation_evidence', status: 'missing' }] } });

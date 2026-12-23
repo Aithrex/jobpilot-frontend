@@ -116,7 +116,7 @@ export function isFoldedRepost(job: Pick<WorkdayJob, 'possible_duplicate_of'>): 
   return !!job.possible_duplicate_of;
 }
 
-/** However weak the user's best scores are, this many always stay visible. */
+/** Keep up to this many scored rows without an explicit conflict. */
 export const ALWAYS_KEEP_TOP_MATCHES = 20;
 
 /** New since the previous visit: first seen by the crawler after it ended.
@@ -131,7 +131,8 @@ export function isNewSince(job: Pick<WorkdayJob, 'first_seen_at'>, seenThrough: 
 /**
  * The rows of `rows` the board folds away as weaker matches.
  *
- * A weak or unlikely verdict is folded UNLESS:
+ * Explicit conflicts are always folded, including in a thin feed.
+ * Other weak or unlikely verdicts are folded UNLESS:
  *  - its score is provisional (`score_basis: 'title_only'`): the description
  *    has not been read, so the low number is not yet the verdict;
  *  - it is one of the user's top `ALWAYS_KEEP_TOP_MATCHES` real verdicts in
@@ -139,18 +140,24 @@ export function isNewSince(job: Pick<WorkdayJob, 'first_seen_at'>, seenThrough: 
  * An unscored row is never folded: there is nothing to judge it by.
  */
 export function foldedWeakerMatches(rows: readonly WorkdayJob[]): Set<WorkdayJob> {
-  const candidates = rows.filter((job) => isWeakerFit(job) && job.score_basis !== 'title_only');
-  if (!candidates.length) return new Set();
+  const conflicts = new Set(rows.filter(job => {
+    if (!isFitScored(job)) return false;
+    const alignment = job.fit?.role_alignment;
+    return job.fit?.eligibility === 'ineligible' ||
+      (alignment?.tier === 'unrelated' && alignment.cross_domain) ||
+      job.fit?.hard_constraints?.some(c =>
+        typeof c === 'object' && c?.type === 'occupation_evidence' && c.status === 'missing');
+  }));
+  const candidates = rows.filter(job => isWeakerFit(job) && job.score_basis !== 'title_only');
+  if (!candidates.length) return conflicts;
   const top = new Set(
     rows
-      .filter((job) => isFitScored(job))
+      .filter(job => isFitScored(job) && !conflicts.has(job))
       .sort((a, b) => (b.match_score ?? 0) - (a.match_score ?? 0))
       .slice(0, ALWAYS_KEEP_TOP_MATCHES),
   );
-  // A thin feed should not promote a confirmed specialty gap as a top match.
-  return new Set(candidates.filter(job => !top.has(job) || job.fit?.hard_constraints?.some(c =>
-    typeof c === 'object' && c?.type === 'occupation_evidence' && c.status === 'missing',
-  )));
+  for (const job of candidates) if (!top.has(job)) conflicts.add(job);
+  return conflicts;
 }
 
 /** One population for For you, its facets, and Home's preview. Each facet
