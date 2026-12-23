@@ -226,8 +226,8 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
     ? beforeCompany.filter((job) => companies!.has(facetKey(job)))
     : beforeCompany;
 
-  // Keep every destination in the source list. Only group matching full bodies
-  // at the same title and location, after filtering out hidden/applied jobs.
+  // A shared JD can be a template for multiple open requisitions. Group
+  // only within an employer and a known, tracking-free application link.
   const copies = new Map<WorkdayJob, string>();
   const order = new Map<WorkdayJob, number>();
   if (collapseReposts) {
@@ -235,7 +235,10 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
     for (const job of beforeCompany) {
       if (!job.description_fingerprint || !job.location || job.location === 'Not specified' ||
           !jobTitleOf(job) || job.score_basis === 'title_only') continue;
-      const key = JSON.stringify([job.description_fingerprint, jobTitleOf(job), job.location, job.country_code]);
+      const employer = companyKeyOf(job);
+      const link = applyUrlKey(job.apply_link);
+      if (!employer || !link) continue;
+      const key = JSON.stringify([employer, link, job.description_fingerprint, jobTitleOf(job), job.location, job.country_code]);
       const other = seen.get(key);
       if (!other) seen.set(key, job);
       else {
@@ -253,15 +256,12 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
       const parent = job.possible_duplicate_of;
       if (!parent) return true;
       const original = present.get(parent);
-      if (!original) return true;
+      if (!original || companyKeyOf(original) !== companyKeyOf(job)) return true;
       // Employer, city and title can be identical across separate requisitions.
       // Keep a confirmed match with its own application destination.
-      if (job.fit?.eligibility === 'eligible' && job.score_basis !== 'title_only' &&
-          isFitScored(job) && !isWeakerFit(job)) {
-        const link = applyUrlKey(job.apply_link);
-        const other = applyUrlKey(original.apply_link);
-        if (link && other && link !== other) return true;
-      }
+      const link = applyUrlKey(job.apply_link);
+      const other = applyUrlKey(original.apply_link);
+      if (link && other && link !== other) return true;
       repostCounts.set(parent, (repostCounts.get(parent) ?? 0) + 1);
       return false;
     });

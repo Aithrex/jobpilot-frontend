@@ -52,6 +52,14 @@ describe('jobTitleOf / toJob', () => {
     expect(merged[0].match_score).toBe(70);
   });
 
+  test('current evidence wins over stale and provisional scores on the same link', () => {
+    const current = row({ job_id: 'full', match_score: 72, fit: { score_version: 'fit-v2.22' } });
+    const stale = row({ job_id: 'older', match_score: 90, fit: { score_version: 'fit-v2.9' } });
+    const teaser = row({ job_id: 'preview', match_score: 93, score_basis: 'title_only' });
+    expect(mergeJobs([stale, current, teaser])).toEqual([current]);
+    expect(mergeJobs([teaser, current, stale])).toEqual([current]);
+  });
+
   test('separate requisitions survive merging before the level filter', () => {
     const entry = row({ job_id: 'a', title: 'Engineer', seniority: 'entry', apply_link: 'https://example.com/jobs/1' });
     const senior = { ...entry, job_id: 'b', seniority: 'senior' as const, apply_link: 'https://example.com/jobs/2' };
