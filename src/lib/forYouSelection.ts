@@ -136,13 +136,27 @@ export function isNewSince(job: Pick<WorkdayJob, 'first_seen_at'>, seenThrough: 
  *  - its score is provisional (`score_basis: 'title_only'`): the description
  *    has not been read, so the low number is not yet the verdict;
  *  - it is one of the user's top `ALWAYS_KEEP_TOP_MATCHES` real verdicts in
- *    `rows` and has no explicit occupational mismatch.
+ *    `rows` and its role or specialty supports showing it on the personalized board.
  * An unscored row is never folded: there is nothing to judge it by.
  */
-export function foldedWeakerMatches(rows: readonly WorkdayJob[]): Set<WorkdayJob> {
+export function foldedWeakerMatches(rows: readonly WorkdayJob[], preferredTitles: readonly string[] = []): Set<WorkdayJob> {
+  const phrases = preferredTitles.map(rolePhrase).filter(t => t && !genericRole.test(t));
   const conflicts = new Set(rows.filter(job => {
     if (!isFitScored(job)) return false;
     const alignment = job.fit?.role_alignment;
+    // A sparse board must not fill its top 20 with a different occupation.
+    // For weak verdicts, keep a requested role or a close specialty with
+    // matching skills. Preserve unscored, provisional and legacy rows.
+    if (job.fit && job.score_basis !== 'title_only' && isWeakerFit(job)) {
+      if (alignment?.tier === 'unrelated') return true;
+      if (phrases.length) {
+        if (fitBandOf(job).key === 'unlikely') return true;
+        const title = ' ' + rolePhrase(jobTitleOf(job)) + ' ';
+        const preferred = phrases.some(phrase => title.includes(' ' + phrase + ' '));
+        const related = alignment?.tier === 'exact_specialty' || alignment?.tier === 'adjacent_specialty';
+        if (!preferred && !(related && job.matched_skills?.length)) return true;
+      }
+    }
     return job.fit?.eligibility === 'ineligible' ||
       (alignment?.tier === 'unrelated' && alignment.cross_domain) ||
       job.fit?.hard_constraints?.some(c =>
@@ -273,7 +287,7 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
 
   /** What the board shows of `rows`, which already pass every other filter. */
   const show = (rows: WorkdayJob[]) => {
-    const folded = foldedWeakerMatches(rows);
+    const folded = foldedWeakerMatches(rows, filters.preferredTitles);
     const unfolded = showWeaker || !folded.size ? rows : rows.filter((job) => !folded.has(job));
     // Fold only under a visible original. Its level, date or score may
     // have excluded it even though this copy is eligible.

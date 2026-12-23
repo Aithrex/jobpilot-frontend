@@ -272,6 +272,29 @@ describe('Evidence on personalized boards', () => {
     expect(selectForYouJobs(jobs, filters({ sortBy, showWeaker: true })).visibleJobs).toHaveLength(4);
   });
 
+  test('thin personalized boards keep weak matches only with supporting role evidence', () => {
+    const fit = { score_version: 'fit-v2.20', eligibility: 'eligible' as const };
+    const weak = { match_score: 42, fit };
+    const jobs = [
+      row('preferred', { ...weak, title: 'Back-End Engineer II' }),
+      row('related', { ...weak, title: 'Software Engineer', matched_skills: ['Java'],
+        fit: { ...fit, role_alignment: { tier: 'exact_specialty' } } }),
+      row('unrelated', { ...weak, title: 'Nuclear Medicine Technologist',
+        fit: { ...fit, role_alignment: { tier: 'adjacent_family' } } }),
+      row('unknown', { ...weak, title: 'Laborer' }),
+      row('unlikely', { ...weak, match_score: 23, title: 'Backend Engineer' }),
+      row('wrong', { ...weak, title: 'Backend Engineer',
+        fit: { ...fit, role_alignment: { tier: 'unrelated' } } }),
+      row('provisional', { ...weak, score_basis: 'title_only' }),
+      row('alternate', { title: 'Cloud Engineer', fit, match_score: 74 }),
+    ];
+    const prefs = { preferredTitles: ['Backend Engineer', 'Engineer'] };
+    const result = selectForYouJobs(jobs, filters(prefs));
+    expect(result.visibleJobs.map(j => j.job_id).sort()).toEqual(['alternate', 'preferred', 'provisional', 'related']);
+    expect(result.recencyCounts.today).toBe(4);
+    expect(selectForYouJobs(jobs, filters({ ...prefs, showWeaker: true })).visibleJobs).toHaveLength(8);
+  });
+
   test('a confirmed specialty gap can be expanded even on a thin board', () => {
     const job = row('a', { match_score: 49, fit: { score_version: 'fit-v2.18',
       hard_constraints: [{ type: 'occupation_evidence', status: 'missing' }] } });
