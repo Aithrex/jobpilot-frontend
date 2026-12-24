@@ -156,6 +156,7 @@ export function CombinedJobsPanel({
     page,
     setPage,
     states,
+    showRelated,
     showWeaker,
     setShowWeaker,
     weakerMatchCount,
@@ -215,7 +216,7 @@ export function CombinedJobsPanel({
       return;
     }
     setPage(1);
-  }, [recency, search, seniorityKey, minScore, sponsorFilter, showApplied, sortBy, showWeaker,
+  }, [recency, search, seniorityKey, minScore, sponsorFilter, showApplied, sortBy, showRelated, showWeaker,
     newOnly, companies, collapseReposts, country, region, city, remoteOnly, setPage]);
 
   // Cards marked applied from the keyboard leave the list at once; the write

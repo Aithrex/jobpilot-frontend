@@ -110,9 +110,10 @@ export function JobSearchBar() {
   const visaChanged = sponsorFilter !== 'friendly';
   const matchChanged = minScore > 0;
   const companyChanged = companies.size > 0;
-  const filtersChanged = levelChanged || visaChanged || matchChanged || companyChanged;
+  const filtersChanged = levelChanged || visaChanged || matchChanged || companyChanged || ctx.showRelated;
 
   const clearFilters = () => {
+    ctx.setShowRelated?.(false);
     resetSeniorityLevels();
     setSponsorFilter('friendly');
     setMinScore(0);

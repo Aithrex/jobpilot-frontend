@@ -213,6 +213,8 @@ interface CombinedJobsContextValue extends CombinedJobsController, ReturnType<ty
   page: number;
   setPage: (v: number | ((p: number) => number)) => void;
   /** Weak and unlikely matches are folded away unless this is on. */
+  showRelated: boolean;
+  setShowRelated: (v: boolean) => void;
   showWeaker: boolean;
   setShowWeaker: (v: boolean) => void;
   /** End of the previous visit (ISO UTC), or null when unknown. */
@@ -321,6 +323,7 @@ export function CombinedJobsProvider({ children }: { children: React.ReactNode }
     try { window.localStorage.setItem(sortKey(), value); } catch { /* Keep in memory. */ }
   }, []);
   const [page, setPage] = useState(1);
+  const [showRelated, setShowRelated] = useState(false);
   const [showWeaker, setShowWeakerState] = useState(readShowWeaker);
   const setShowWeaker = useCallback((v: boolean) => {
     setShowWeakerState(v);
@@ -385,18 +388,20 @@ export function CombinedJobsProvider({ children }: { children: React.ReactNode }
   const rememberLevel = useCallback((id: string, url: string, level: DescriptionLevel) => {
     setDescriptions((current) => new Map(current).set(JSON.stringify([id, url]), level));
   }, []);
-  const jobs = useMemo(() => descriptions.size ? feed.jobs.map((job) =>
+  const available = useMemo(() => showRelated ? feed.jobs : feed.jobs.filter(job => !job.related_opportunity),
+    [feed.jobs, showRelated]);
+  const jobs = useMemo(() => descriptions.size ? available.map((job) =>
     withDescriptionLevel(job, descriptions.get(JSON.stringify([job.job_id, job.apply_link || '']))),
-  ) : feed.jobs, [descriptions, feed.jobs]);
+  ) : available, [descriptions, available]);
   const preferredTitles = feed.lastScanTitles?.length ? feed.lastScanTitles
     : feed.titles?.length ? feed.titles : feed.resumeTitles;
   const selection = useMemo(() => selectForYouJobs(jobs, {
     includeAttainable,
     preferredTitles, recency, search, seniorityLevels, includeUnknown, minScore, sponsorFilter, showApplied, sortBy,
-    hiddenJobIds, getJobStatus, showWeaker, seenThrough, newOnly, isPassedOver,
+    hiddenJobIds, getJobStatus, showRelated, showWeaker, seenThrough, newOnly, isPassedOver,
     companies, collapseReposts, place,
   }), [jobs, includeAttainable, preferredTitles, recency, search, seniorityLevels, includeUnknown, minScore, sponsorFilter,
-    showApplied, sortBy, hiddenJobIds, getJobStatus, showWeaker, seenThrough, newOnly,
+    showApplied, sortBy, hiddenJobIds, getJobStatus, showRelated, showWeaker, seenThrough, newOnly,
     isPassedOver, companies, collapseReposts, place]);
 
   useEffect(() => {
@@ -585,6 +590,8 @@ export function CombinedJobsProvider({ children }: { children: React.ReactNode }
     setSortBy,
     page,
     setPage,
+    showRelated,
+    setShowRelated,
     showWeaker,
     setShowWeaker,
     seenThrough,

@@ -14,6 +14,23 @@ const filters = (over: Partial<ForYouFilters> = {}): ForYouFilters => ({
 });
 
 describe('For you selection and facet counts', () => {
+  test('related opportunities are separate from weaker matches and obey ordinary filters', () => {
+    const jobs = [row('normal', { days_ago: 2 }), row('other', { related_opportunity: true, company: 'Other' }),
+      row('refusal', { related_opportunity: true, sponsorship: 'refused' }),
+      row('hidden', { related_opportunity: true }), row('applied', { related_opportunity: true }),
+      row('senior', { related_opportunity: true, seniority: 'senior' })];
+    const prefs = filters({ showWeaker: true, hiddenJobIds: new Set(['hidden']),
+      getJobStatus: id => id === 'applied' ? 'applied' : null });
+    const defaults = selectForYouJobs(jobs, prefs);
+    expect(defaults.visibleJobs).toEqual([]);
+    expect(defaults.recencyCounts['7d']).toBe(1);
+    expect(defaults.companyFacets).toEqual([]);
+    const on = selectForYouJobs(jobs, { ...prefs, showRelated: true, showWeaker: false });
+    expect(on.visibleJobs.map(j => j.job_id)).toEqual(['other']);
+    expect(on.recencyCounts['7d']).toBe(2);
+    expect(selectForYouJobs(jobs, { ...prefs, showRelated: true, minScore: 90 }).visibleJobs).toEqual([]);
+  });
+
   test('search matches all words across company and role, including spelling variants', () => {
     const jobs = [row('match', { title: 'Back-end Software Engineer' }),
       row('company', { title: 'Backend Software Engineer', company: 'Other' }),

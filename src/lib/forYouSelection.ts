@@ -78,6 +78,7 @@ export interface ForYouFilters {
   /** Show weak and unlikely matches too. Default (false/absent): folded away,
    *  except the cards `foldedWeakerMatches` always keeps. */
   showWeaker?: boolean;
+  showRelated?: boolean;
   /** End of the user's previous visit (ISO UTC), or null when unknown. */
   seenThrough?: string | null;
   /** Only cards new since the previous visit. Ignored without `seenThrough`. */
@@ -200,6 +201,7 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
   // (United States) is a filter here.
   const placeOn = !!place;
   const beforeCompany = jobs.filter((job) =>
+    (!job.related_opportunity || filters.showRelated) &&
     (!placeOn || inPlace(job, place!)) &&
     matchesSearch(job) &&
     (!minScore || (job.match_score ?? 0) >= minScore) &&
@@ -287,7 +289,12 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
 
   /** What the board shows of `rows`, which already pass every other filter. */
   const show = (rows: WorkdayJob[]) => {
-    const folded = foldedWeakerMatches(rows, filters.preferredTitles);
+    // Optional opportunities should never displace a regular top match.
+    const folded = foldedWeakerMatches(rows.filter(job => !job.related_opportunity), filters.preferredTitles);
+    if (filters.showRelated) {
+      const related = rows.filter(job => job.related_opportunity);
+      for (const job of foldedWeakerMatches(related, filters.preferredTitles)) folded.add(job);
+    }
     const unfolded = showWeaker || !folded.size ? rows : rows.filter((job) => !folded.has(job));
     // Fold only under a visible original. Its level, date or score may
     // have excluded it even though this copy is eligible.

@@ -111,6 +111,7 @@ function MatchRow({ job }: { job: Job }) {
           <span className="sr-only"> (opens the posting in a new tab)</span>
         </a>
         <p className="mt-0.5 flex min-w-0 items-center gap-1 truncate text-caption text-muted-foreground">
+          {job.related_opportunity && <span className="shrink-0 font-medium text-primary">Related</span>}
           <span className="truncate font-medium text-ink-muted">{company}</span>
           {location && (
             <>

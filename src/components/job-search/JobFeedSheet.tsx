@@ -55,6 +55,7 @@ export function JobFeedSheet() {
     customizeOpen,
     setCustomizeOpen,
     resetScope,
+    setShowRelated,
     resetSeniorityLevels,
     setSponsorFilter,
     setMinScore,
@@ -85,6 +86,7 @@ export function JobFeedSheet() {
 
   const resetAll = () => {
     resetScope();
+    setShowRelated?.(false);
     resetSeniorityLevels();
     setSponsorFilter('friendly');
     setMinScore(0);

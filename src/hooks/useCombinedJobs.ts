@@ -424,6 +424,7 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
         );
         const next = stagedRef.current;
         const fresh = mergeJobs(next.workday, next.careers, next.mncs)
+          .filter((j) => !j.related_opportunity)
           .map((j) => j.job_id)
           .filter((id) => !on.has(id));
         if (fresh.length === 0) {
