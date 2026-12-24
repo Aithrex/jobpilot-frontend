@@ -538,6 +538,13 @@ export function JobCard({
             </p>
           )}
 
+          {job.related_opportunity && (
+            <p className="text-caption text-muted-foreground">
+              <span className="font-semibold text-primary">Related opportunity</span>
+              {' '}{job.related_reason || 'Check how the duties align with your experience.'}
+            </p>
+          )}
+
           {/* Visa, on a line of its own so it is always in the same place.
               One sponsorship reading per card: the filing-history badge and
               the posting-level H-1B chip say the same thing with their

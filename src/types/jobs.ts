@@ -248,6 +248,8 @@ export interface VisaFilters {
  * an older backend omits them and the card renders exactly as before.
  */
 export interface Job extends EmployerPolicyRowFields {
+  related_opportunity?: boolean;
+  related_reason?: string;
   job_id: string;
   title: string;
   company: string;
@@ -522,6 +524,8 @@ export type ScoreBasis = 'title_only';
  *  a string sponsorship band, and several `Job`-required fields only
  *  optionally. The panel normalizes rows into `Job` for `JobCard`. */
 export interface WorkdayJob extends EmployerPolicyRowFields {
+  related_opportunity?: boolean;
+  related_reason?: string;
   job_id: string;
   title: string;
   /** Tolerated source-side variants of `title` - some fetcher rows carry the

@@ -22,6 +22,8 @@ export function JobsRefineBar() {
     setRecency,
     sortBy,
     setSortBy,
+    showRelated,
+    setShowRelated,
     seenThrough,
     newCount,
     newOnly,
@@ -81,6 +83,20 @@ export function JobsRefineBar() {
             New <span className="tabular-nums">({newCount})</span>
           </button>
         )}
+        <button
+          type="button"
+          aria-pressed={!!showRelated}
+          onClick={() => setShowRelated(!showRelated)}
+          title="Include roles in other fields that overlap with your work or projects"
+          className={cn(
+            'hit-target inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            showRelated ? 'border-primary bg-primary text-primary-foreground'
+              : 'border-border bg-background text-muted-foreground hover:bg-accent',
+          )}
+        >
+          <span aria-hidden>{showRelated ? '✓' : '+'}</span>
+          Related opportunities
+        </button>
         <div className="flex min-w-0 max-w-full items-center gap-2 sm:ml-auto">
           <span className="hidden shrink-0 text-xs font-medium text-muted-foreground sm:inline">Sort by</span>
           <PillSwitch

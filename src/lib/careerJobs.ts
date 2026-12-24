@@ -300,6 +300,7 @@ export function isAppliedPipelineStatus(status: string | null | undefined): bool
 
 /** Keep the winning row intact so its evidence, score and resume travel together. */
 function isBetter(candidate: WorkdayJob, current: WorkdayJob): boolean {
+  if (!!candidate.related_opportunity !== !!current.related_opportunity) return !candidate.related_opportunity;
   const cMarket = isMarketplaceListing(candidate);
   const curMarket = isMarketplaceListing(current);
   if (cMarket !== curMarket) return !cMarket;

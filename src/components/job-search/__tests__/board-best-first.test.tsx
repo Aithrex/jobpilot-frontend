@@ -72,6 +72,20 @@ beforeEach(() => {
   state.jobs = [];
 });
 
+test('related opportunities are opt-in, reversible and reset with the other filters', async () => {
+  const user = userEvent.setup();
+  state.jobs = [row('ordinary'), row('adjacent', { related_opportunity: true })];
+  mount();
+  const toggle = screen.getByRole('button', { name: 'Related opportunities' });
+  expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  expect(cardIds()).toEqual(['ordinary']);
+  await user.click(toggle);
+  expect(cardIds()).toContain('adjacent');
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await waitFor(() => expect(cardIds()).toEqual(['ordinary']));
+});
+
 test('newest first uses timestamps within today, highest score persists across dates and reloads', async () => {
   const user = userEvent.setup();
   state.jobs = [

@@ -60,6 +60,13 @@ describe('jobTitleOf / toJob', () => {
     expect(mergeJobs([teaser, current, stale])).toEqual([current]);
   });
 
+  test('a related copy cannot hide a regular job even when it scores higher', () => {
+    const normal = row({ job_id: 'normal', match_score: 71 });
+    const review = { ...normal, job_id: 'review', match_score: 89, related_opportunity: true };
+    expect(mergeJobs([review], [normal])).toEqual([normal]);
+    expect(mergeJobs([normal], [review])).toEqual([normal]);
+  });
+
   test('separate requisitions survive merging before the level filter', () => {
     const entry = row({ job_id: 'a', title: 'Engineer', seniority: 'entry', apply_link: 'https://example.com/jobs/1' });
     const senior = { ...entry, job_id: 'b', seniority: 'senior' as const, apply_link: 'https://example.com/jobs/2' };
