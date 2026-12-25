@@ -1,6 +1,6 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { selectForYouJobs, type ForYouFilters } from '@/lib/forYouSelection';
-import { applyUrlKey } from '@/lib/careerJobs';
+import { applyUrlKey, mergeJobs } from '@/lib/careerJobs';
 import type { WorkdayJob } from '@/types/jobs';
 
 const row = (id: string, over: Partial<WorkdayJob> = {}): WorkdayJob => ({
@@ -14,6 +14,50 @@ const filters = (over: Partial<ForYouFilters> = {}): ForYouFilters => ({
 });
 
 describe('For you selection and facet counts', () => {
+  test('merge, visibility, applied status and repost checks reuse each unchanged application key', () => {
+    const cards = Array.from({ length: 100 }, (_, i) => Object.freeze(row(String(i), {
+      location: 'Houston, TX', description_fingerprint: 'standard',
+      apply_link: `https://example.com/jobs/${i}?utm_source=feed`,
+    })));
+    const OriginalURL = URL;
+    let reads = 0;
+    vi.stubGlobal('URL', class extends OriginalURL {
+      constructor(input: string) {
+        super(input);
+        reads++;
+      }
+    });
+    try {
+      const jobs = mergeJobs(cards);
+      const opts = filters({
+        hiddenJobIds: new Set(['url:example.com/jobs/1']), collapseReposts: true,
+        getJobStatus: (_id, link, key) => (key ?? applyUrlKey(link)) === 'example.com/jobs/2' ? 'applied' : null,
+      });
+      for (const recency of ['today', '7d', '30d'] as const) {
+        const visible = selectForYouJobs(jobs, { ...opts, recency }).visibleJobs;
+        expect(visible).toHaveLength(98);
+        expect(visible.some(job => ['1', '2'].includes(job.job_id))).toBe(false);
+      }
+      expect(reads).toBe(cards.length);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  test('a reissued card or changed link never inherits the previous URL decision', () => {
+    const original = row('x');
+    const opts = filters({ hiddenJobIds: new Set(['url:example.com/jobs/x']) });
+    const visible = (job: WorkdayJob) => selectForYouJobs([job], opts).visibleJobs;
+    expect(visible(original)).toHaveLength(0);
+    expect(visible(row('x', { apply_link: 'https://example.com/jobs/y' }))).toHaveLength(1);
+    original.apply_link = 'https://example.com/jobs/z';
+    expect(visible(original)).toHaveLength(1);
+    original.apply_link = 'https://example.com/jobs/x?utm_source=other';
+    expect(visible(original)).toHaveLength(0);
+    original.apply_link = '';
+    expect(visible(original)).toHaveLength(1);
+  });
+
   test('related opportunities are separate from weaker matches and obey ordinary filters', () => {
     const jobs = [row('normal', { days_ago: 2 }), row('other', { related_opportunity: true, company: 'Other' }),
       row('refusal', { related_opportunity: true, sponsorship: 'refused' }),

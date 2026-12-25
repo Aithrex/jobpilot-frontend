@@ -1,4 +1,4 @@
-import { applyUrlKey } from '@/lib/careerJobs';
+import { applyUrlKey, cardApplyUrlKey } from '@/lib/careerJobs';
 
 /**
  * "Hide" on a For-you card.
@@ -83,7 +83,7 @@ export function isHiddenJob(
 ): boolean {
   if (!hidden?.size) return false;
   if (hidden.has(job.job_id)) return true;
-  const urlKey = applyUrlKey(job.apply_link);
+  const urlKey = cardApplyUrlKey(job);
   return !!urlKey && hidden.has(`${URL_PREFIX}${urlKey}`);
 }
 
