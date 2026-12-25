@@ -84,9 +84,23 @@ function rolePreference(titles: readonly string[]) {
 // site. Match only the two known URL formats, with matching employer, tenant,
 // full title and requisition number. Keep ambiguous groups separate.
 function markEmployerMirrors(rows: WorkdayJob[], copies: Map<WorkdayJob, string>) {
+  // A syndicated board can spell the same location differently. Require a
+  // job-specific link, never a shared careers landing page. Do this here so
+  // either copy can still pass the viewer's location and experience filters.
+  const requisitions = new Map<string, WorkdayJob[]>();
   const groups = new Map<string, { wd: WorkdayJob[]; web: WorkdayJob[] }>();
   for (const job of rows) {
     const link = job.apply_link ?? '';
+    if (job.company && jobTitleOf(job) && (link.includes('myworkdayjobs.com/') || link.includes('gh_jid='))) {
+      const url = cardApplyUrlKey(job);
+      if (/^[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com\/[^?#]+\/job\/[^?#]+_[a-z-]*\d{6,}(?:$|\?)/i.test(url) ||
+          /[?&]gh_jid=\d{6,}(?:&|$)/.test(url)) {
+        const key = JSON.stringify(['requisition', url, companyNameKey(job), jobTitleOf(job).trim().toLowerCase()]);
+        const matches = requisitions.get(key);
+        if (matches) matches.push(job);
+        else requisitions.set(key, [job]);
+      }
+    }
     if (!job.tenant || !job.company || !jobTitleOf(job) || !link.includes('/job/')) continue;
     const wd = /^https:\/\/([a-z0-9-]+)\.wd\d+\.myworkdayjobs\.com\/[^?#]+\/job\/[^?#]+_(\d{6,})\/?$/i.exec(link);
     const match = wd ?? /^https:\/\/(?:jobs|careers)\.([a-z0-9-]+)\.com\/[^?#]+\/job\/(\d{6,})\/?$/i.exec(link);
@@ -97,6 +111,12 @@ function markEmployerMirrors(rows: WorkdayJob[], copies: Map<WorkdayJob, string>
     if (wd) group.wd.push(job);
     else group.web.push(job);
     groups.set(key, group);
+  }
+  for (const [key, matches] of requisitions) {
+    if (matches.length < 2) continue;
+    const owners = new Set(matches.map(job => job.canonical_employer_id).filter(Boolean));
+    if (owners.size > 1) continue;
+    for (const job of matches) copies.set(job, key);
   }
   for (const [key, { wd, web }] of groups) {
     if (wd.length !== 1 || web.length !== 1 || copies.has(wd[0]) || copies.has(web[0])) continue;
