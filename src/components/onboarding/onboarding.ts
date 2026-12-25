@@ -8,6 +8,7 @@
  *      onboarding is resumable (localStorage). Dismissal is also localStorage:
  *      a closed wizard must not nag on every later sign-in. Home can reopen it.
  */
+import { currentAccountKey } from '@/lib/accountKey';
 import type { ResumeStatus } from '@/types/resume';
 import { isWorkAuthorizationStatus, type WorkAuthorizationStatus } from '@/types/workAuthorization';
 
@@ -176,10 +177,19 @@ function normalizeAnswers(stored: Partial<OnboardingAnswers> | undefined): Onboa
   return merged;
 }
 
+// Legacy entries have no owner. Never restore somebody else's answers or
+// suppress setup for a new account on a shared device.
+function onboardingKey(prefix: string) {
+  const owner = currentAccountKey();
+  return owner ? prefix + '.' + owner : null;
+}
+
 export function loadOnboardingState(): PersistedOnboarding | null {
   if (typeof window === 'undefined') return null;
   try {
-    const raw = window.localStorage.getItem(ONBOARDING_STORAGE_KEY);
+    const key = onboardingKey(ONBOARDING_STORAGE_KEY);
+    if (!key) return null;
+    const raw = window.localStorage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<PersistedOnboarding>;
     return {
@@ -196,7 +206,9 @@ export function loadOnboardingState(): PersistedOnboarding | null {
 export function saveOnboardingState(state: PersistedOnboarding): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(ONBOARDING_STORAGE_KEY, JSON.stringify(state));
+    const key = onboardingKey(ONBOARDING_STORAGE_KEY);
+    if (!key) return;
+    window.localStorage.setItem(key, JSON.stringify(state));
   } catch {
     /* storage full / disabled - progress just won't survive a redirect */
   }
@@ -205,7 +217,9 @@ export function saveOnboardingState(state: PersistedOnboarding): void {
 export function clearOnboardingState(): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.removeItem(ONBOARDING_STORAGE_KEY);
+    const key = onboardingKey(ONBOARDING_STORAGE_KEY);
+    if (!key) return;
+    window.localStorage.removeItem(key);
   } catch {
     /* no-op */
   }
@@ -214,7 +228,9 @@ export function clearOnboardingState(): void {
 export function isOnboardingSnoozed(): boolean {
   if (typeof window === 'undefined') return false;
   try {
-    return window.localStorage.getItem(ONBOARDING_SNOOZE_KEY) === '1';
+    const key = onboardingKey(ONBOARDING_SNOOZE_KEY);
+    if (!key) return false;
+    return window.localStorage.getItem(key) === '1';
   } catch {
     return false;
   }
@@ -223,7 +239,9 @@ export function isOnboardingSnoozed(): boolean {
 export function snoozeOnboarding(): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(ONBOARDING_SNOOZE_KEY, '1');
+    const key = onboardingKey(ONBOARDING_SNOOZE_KEY);
+    if (!key) return;
+    window.localStorage.setItem(key, '1');
   } catch {
     /* no-op */
   }
@@ -232,7 +250,9 @@ export function snoozeOnboarding(): void {
 export function clearOnboardingSnooze(): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.removeItem(ONBOARDING_SNOOZE_KEY);
+    const key = onboardingKey(ONBOARDING_SNOOZE_KEY);
+    if (!key) return;
+    window.localStorage.removeItem(key);
   } catch {
     /* no-op */
   }
