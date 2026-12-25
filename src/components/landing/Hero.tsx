@@ -157,8 +157,8 @@ export function Hero({ flow, guestEnabled, authed, flowActive, picker }: HeroPro
 
                 <motion.div className="lg:col-span-5 lg:pb-1.5" {...rise(0.12)}>
                   <p className="pub-lede max-w-[46ch]">
-                    Fresh roles from employers' own career pages, matched to your resume, with visa
-                    sponsorship evidence on each. Tailored without inventing a thing.
+                    Find roles from employers' own career pages. Check visa sponsorship evidence
+                    where available, then tailor your resume without inventing a thing.
                   </p>
 
                   {authed ? (
@@ -176,41 +176,29 @@ export function Hero({ flow, guestEnabled, authed, flowActive, picker }: HeroPro
                     </>
                   ) : (
                     <>
-                      {/* THE TWO ACTIONS. Both start something real: one
-                          creates the account, one runs the match on a resume
-                          right here. Same height and shape, so the choice
-                          reads as a choice; the accent marks one of them. */}
-                      <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-                        <Link to="/register" className="focus-ring-visible pub-btn pub-btn-primary">
-                          Create free account
-                        </Link>
-                        {guestEnabled ? (
+                      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                        {guestEnabled && (
                           <button
                             type="button"
-                            // Opens the real OS file dialog on THIS click,
-                            // through the page's ONE shared picker.
                             onClick={picker.open}
-                            className="focus-ring-visible pub-btn pub-btn-secondary"
+                            className="focus-ring-visible pub-btn pub-btn-primary"
                           >
                             <Upload aria-hidden className="h-[1.125rem] w-[1.125rem]" />
                             Find my matches
                           </button>
-                        ) : (
-                          <Link
-                            to="/register"
-                            className="focus-ring-visible pub-btn pub-btn-secondary"
-                          >
-                            Find my matches
-                          </Link>
                         )}
+                        <Link to="/register" className={guestEnabled
+                          ? 'focus-ring-visible pub-btn pub-btn-secondary'
+                          : 'focus-ring-visible pub-btn pub-btn-primary'}>
+                          Create free account
+                        </Link>
                       </div>
-
-                      {/* ONE trust line, and it sells the lowest-commitment
-                          offer on the page: matches before an account. */}
                       <p className="mt-4 text-[1rem] leading-relaxed text-ink-muted">
                         Free to start.{' '}
                         <span className="font-semibold text-foreground">
-                          No account needed to see your matches.
+                          {guestEnabled
+                            ? 'No account needed to see your matches.'
+                            : 'Create an account to upload your resume.'}
                         </span>
                       </p>
                     </>
@@ -219,7 +207,7 @@ export function Hero({ flow, guestEnabled, authed, flowActive, picker }: HeroPro
               </div>
 
               <ProductTour
-                className="mt-12 lg:mt-16"
+                className="mt-8 lg:mt-12"
                 onUpload={guestEnabled && !authed ? picker.open : undefined}
               />
 

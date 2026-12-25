@@ -28,7 +28,10 @@ export function ThemeProvider({
   ...props
 }: ThemeProviderProps) {
   const [theme, setTheme] = useState<Theme>(
-    () => (localStorage.getItem("theme") as Theme) || defaultTheme
+    () => {
+      const saved = localStorage.getItem("theme")
+      return saved === "light" || saved === "dark" || saved === "system" ? saved : defaultTheme
+    }
   )
 
   useEffect(() => {
@@ -37,12 +40,14 @@ export function ThemeProvider({
     root.classList.remove("light", "dark")
 
     if (theme === "system") {
-      const systemTheme = window.matchMedia("(prefers-color-scheme: dark)")
-        .matches
-        ? "dark"
-        : "light"
-      root.classList.add(systemTheme)
-      return
+      const media = window.matchMedia("(prefers-color-scheme: dark)")
+      const sync = () => {
+        root.classList.toggle("dark", media.matches)
+        root.classList.toggle("light", !media.matches)
+      }
+      sync()
+      media.addEventListener?.("change", sync)
+      return () => media.removeEventListener?.("change", sync)
     }
 
     root.classList.add(theme)

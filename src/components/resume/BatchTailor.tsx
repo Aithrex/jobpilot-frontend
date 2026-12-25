@@ -37,6 +37,16 @@ const BATCH_TAILOR_MAX = 25;
 
 type ExtraStatus = 'idle' | 'generating' | 'done' | 'failed';
 
+function isDailyUsage(value: unknown): value is DailyUsage {
+  if (!value || typeof value !== 'object') return false;
+  return 'used' in value && typeof value.used === 'number'
+    && 'limit' in value && typeof value.limit === 'number'
+    && 'remaining' in value && typeof value.remaining === 'number'
+    && 'resets_at' in value && typeof value.resets_at === 'string'
+    && 'resets_in_seconds' in value && typeof value.resets_in_seconds === 'number'
+    && 'date' in value && typeof value.date === 'string';
+}
+
 interface BatchJob {
   id: string;
   jobId: string;
@@ -227,10 +237,10 @@ export default function BatchTailor() {
     setSubmitting(false);
 
     if (resp.error) {
-      if (resp.status === 429 && (resp.errorPayload as any)?.error === 'daily_quota_exceeded') {
-        const u = (resp.errorPayload as any).usage as DailyUsage & { requested?: number };
-        applyUsage(u);
-        setQuotaDialog({ ...u, requested: validEntries.length });
+      const usage = resp.errorPayload?.usage;
+      if (resp.status === 429 && resp.errorPayload?.error === 'daily_quota_exceeded' && isDailyUsage(usage)) {
+        applyUsage(usage);
+        setQuotaDialog({ ...usage, requested: validEntries.length });
         return;
       }
       // Batch tailoring is a gated feature on the free tier - a 403
@@ -412,7 +422,7 @@ export default function BatchTailor() {
     const poll = async () => {
       for (const job of activeJobs) {
         try {
-          const resp = await apiService.pollJobStatus<any>(job.jobId);
+          const resp = await apiService.pollJobStatus<Pick<BatchJob, 'result' | 'error'>>(job.jobId);
           if (!resp.data) continue;
           const { status } = resp.data;
           if (status === 'completed' && resp.data.result) {

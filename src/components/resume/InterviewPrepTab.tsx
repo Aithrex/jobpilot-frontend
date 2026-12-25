@@ -3,7 +3,7 @@ import { useOutletContext } from "react-router-dom";
 import { toast } from "sonner";
 import { apiService } from "@/lib/api";
 import type {
-  InterviewPrepContent, TailoringRecord, QDifficulty,
+  InterviewPrepContent, InterviewPrepQuestion, TailoringRecord, QDifficulty,
 } from "@/types/resume";
 import { formatDate } from "@/components/resume/ResumeDashboard";
 import { normalize, difficultyChip } from "./InterviewPrep/prepUtils";
@@ -113,7 +113,13 @@ export default function InterviewPrepTab({ embedded }: InterviewPrepTabProps) {
     setReviewed(prev => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id); else next.add(id);
-      if (reviewedKey) { try { localStorage.setItem(reviewedKey, JSON.stringify([...next])); } catch {} }
+      if (reviewedKey) {
+        try {
+          localStorage.setItem(reviewedKey, JSON.stringify([...next]));
+        } catch {
+          // Retain progress in memory when browser storage is unavailable.
+        }
+      }
       return next;
     });
   }, [reviewedKey]);
@@ -193,8 +199,8 @@ export default function InterviewPrepTab({ embedded }: InterviewPrepTabProps) {
     setContent(prev => {
       if (!prev) return prev;
       const next = { ...prev };
-      const q = r.data!.question;
-      switch (category) {
+      const { category: questionCategory, question: q } = r.data!;
+      switch (questionCategory) {
         case "behavioral":    next.behavioral_questions = [...(prev.behavioral_questions || []), q]; break;
         case "technical":     next.technical_questions  = [...(prev.technical_questions  || []), q]; break;
         case "company":       next.company_specific     = [...(prev.company_specific     || []), q]; break;
@@ -524,11 +530,11 @@ export default function InterviewPrepTab({ embedded }: InterviewPrepTabProps) {
                           </div>
                           <DifficultyFilter value={diffFilter} onChange={setDiffFilter} />
                           <div className="flex-1" />
-                          {(["behavioral", "technical", "company"].includes(qSub)) && (
+                          {qSub !== "tough" && (
                             <GetAnotherButton
                               loading={fetchingMore === qSub}
                               difficulty={diffFilter === "all" ? "medium" : diffFilter}
-                              onClick={(d) => fetchAnother(qSub as any, d)}
+                              onClick={(d) => fetchAnother(qSub, d)}
                             />
                           )}
                         </div>
@@ -553,7 +559,7 @@ export default function InterviewPrepTab({ embedded }: InterviewPrepTabProps) {
                             emptyLabel="company questions" onAskCoach={askCoach} />
                         )}
                         {qSub === "tough" && (
-                          <QuestionList items={applyDiff(norm.tough as any)} keyPrefix="tough"
+                          <QuestionList items={applyDiff(norm.tough)} keyPrefix="tough"
                             reviewed={reviewed} toggleReviewed={toggleReviewed}
                             emptyLabel="tough questions" onAskCoach={askCoach} />
                         )}
@@ -582,7 +588,7 @@ export default function InterviewPrepTab({ embedded }: InterviewPrepTabProps) {
                           <GetAnotherButton
                             loading={fetchingMore === practicalSub}
                             difficulty={diffFilter === "all" ? "medium" : diffFilter}
-                            onClick={(d) => fetchAnother(practicalSub as any, d)}
+                            onClick={(d) => fetchAnother(practicalSub, d)}
                           />
                         </div>
 
@@ -740,7 +746,7 @@ function GetAnotherButton({
 function QuestionList({
   items, keyPrefix, reviewed, toggleReviewed, emptyLabel, onPractice, onAskCoach,
 }: {
-  items: any[];
+  items: InterviewPrepQuestion[];
   keyPrefix: string;
   reviewed: Set<string>;
   toggleReviewed: (id: string) => void;

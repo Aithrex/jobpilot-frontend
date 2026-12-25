@@ -761,6 +761,14 @@ export interface DataChallenge {
   hints?: string[];
 }
 
+export type PracticeQuestionResult = { difficulty: QDifficulty } & (
+  | { category: 'behavioral' | 'technical' | 'company'; question: InterviewPrepQuestion }
+  | { category: 'coding'; question: CodingProblem }
+  | { category: 'system_design'; question: SystemDesignPrompt }
+  | { category: 'case_study'; question: CaseStudy }
+  | { category: 'data_challenge'; question: DataChallenge }
+);
+
 export interface InterviewPrepContent {
   role_type?: RoleType;
   elevator_pitch?: string;

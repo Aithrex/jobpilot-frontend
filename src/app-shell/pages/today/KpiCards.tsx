@@ -67,7 +67,11 @@ function StatCard({
             <Stat>{value}</Stat>
           )}
         </span>
-        {trend ? <span className="pb-1"><TrendChip {...trend} /></span> : null}
+        {trend ? (
+          <span className="pb-1">
+            <TrendChip {...trend} />
+          </span>
+        ) : null}
       </div>
       <p className="mt-2 text-caption text-muted-foreground">{context}</p>
     </div>
@@ -90,6 +94,8 @@ function stageCount(funnel: PipelineFunnel | null, keys: string[]): number | nul
 
 export function KpiRow({
   loading,
+  pending,
+  failed,
   overview,
   readiness,
   applicationsToday,
@@ -97,6 +103,8 @@ export function KpiRow({
   orientation = 'grid',
 }: {
   loading: boolean;
+  pending?: { overview: boolean; readiness: boolean; funnel: boolean };
+  failed?: { overview: boolean; readiness: boolean; funnel: boolean };
   overview: DashboardOverview | null;
   readiness: CareerReadiness | null;
   applicationsToday: number | null;
@@ -131,9 +139,16 @@ export function KpiRow({
 
   // Match the tracker's Active scope: every role except a closed outcome.
   const statuses = overview?.applications.by_status;
-  const active = overview && statuses
-    ? Math.max(0, overview.applications.total - (statuses.rejected ?? 0) - (statuses.withdrawn ?? 0) - (statuses.ghosted ?? 0))
-    : null;
+  const active =
+    overview && statuses
+      ? Math.max(
+          0,
+          overview.applications.total -
+            (statuses.rejected ?? 0) -
+            (statuses.withdrawn ?? 0) -
+            (statuses.ghosted ?? 0),
+        )
+      : null;
   const interviewing = overview?.applications.interviewing ?? 0;
   const offers = overview?.applications.offers ?? 0;
 
@@ -146,73 +161,104 @@ export function KpiRow({
       : null;
 
   /* 4 - Career readiness (context: band + next milestone) */
-  const readinessScore = typeof readiness?.overall === 'number' ? Math.round(readiness.overall) : null;
+  const readinessScore =
+    typeof readiness?.overall === 'number' ? Math.round(readiness.overall) : null;
   const bandLabel = readiness?.band
     ? readiness.band[0].toUpperCase() + readiness.band.slice(1)
     : null;
 
   return (
     <div className={wrap}>
-      <StatCard
-        label="Tracked roles"
-        icon={Send}
-        value={totalApps === null ? null : totalApps}
-        trend={applicationsToday !== null ? (
-          applicationsToday > 0
-            ? { dir: 'up', label: `${applicationsToday} recorded today` }
-            : { dir: 'flat', label: 'none recorded today' }
-        ) : undefined}
-        context="Includes saved roles and drafts, across all stages"
-      />
+      {pending?.overview ? (
+        <>
+          <StatCardSkeleton />
+          <StatCardSkeleton />
+        </>
+      ) : (
+        <>
+          <StatCard
+            label="Tracked roles"
+            icon={Send}
+            value={totalApps}
+            trend={
+              applicationsToday !== null
+                ? applicationsToday > 0
+                  ? { dir: 'up', label: `${applicationsToday} recorded today` }
+                  : { dir: 'flat', label: 'none recorded today' }
+                : undefined
+            }
+            context={
+              failed?.overview
+                ? 'Role count unavailable'
+                : 'Includes saved roles and drafts, across all stages'
+            }
+          />
 
-      <StatCard
-        label="Open roles"
-        icon={Briefcase}
-        value={active === null ? null : active}
-        context={
-          active && active > 0 ? (
-            <>
-              Saved through offer: <Stat>{interviewing}</Stat> interviewing · <Stat>{offers}</Stat>{' '}
-              {offers === 1 ? 'offer' : 'offers'}
-            </>
-          ) : (
-            'Roles in play will show up here'
-          )
-        }
-      />
+          <StatCard
+            label="Open roles"
+            icon={Briefcase}
+            value={active === null ? null : active}
+            context={
+              active && active > 0 ? (
+                <>
+                  Saved through offer: <Stat>{interviewing}</Stat> interviewing ·{' '}
+                  <Stat>{offers}</Stat> {offers === 1 ? 'offer' : 'offers'}
+                </>
+              ) : failed?.overview ? (
+                'Role count unavailable'
+              ) : (
+                'Roles in play will show up here'
+              )
+            }
+          />
+        </>
+      )}
+      {pending?.funnel ? (
+        <StatCardSkeleton />
+      ) : (
+        <StatCard
+          label="Interview rate"
+          icon={TrendingUp}
+          value={interviewRate === null ? null : pct(interviewRate)}
+          context={
+            interviewRate === null ? (
+              failed?.funnel ? (
+                'Pipeline unavailable'
+              ) : (
+                'Apply to a few roles to measure this'
+              )
+            ) : (
+              <>
+                <Stat>{interviewCount}</Stat> of <Stat>{appliedCount}</Stat> applications advanced
+              </>
+            )
+          }
+        />
+      )}
 
-      <StatCard
-        label="Interview rate"
-        icon={TrendingUp}
-        value={interviewRate === null ? null : pct(interviewRate)}
-        context={
-          interviewRate === null ? (
-            'Apply to a few roles to measure this'
-          ) : (
-            <>
-              <Stat>{interviewCount}</Stat> of <Stat>{appliedCount}</Stat> applications advanced
-            </>
-          )
-        }
-      />
-
-      <StatCard
-        label="Career readiness"
-        icon={Gauge}
-        value={readinessScore === null ? null : `${readinessScore}`}
-        context={
-          readinessScore === null ? (
-            'Finish onboarding to see your score'
-          ) : (
-            <>
-              {bandLabel ? `${bandLabel} · ` : ''}
-              {readiness?.next_step?.label
-                ? `Next: ${readiness.next_step.label}`
-                : 'out of 100'}
-            </>
-          )
-        }
-      />
+      {pending?.readiness ? (
+        <StatCardSkeleton />
+      ) : (
+        <StatCard
+          label="Career readiness"
+          icon={Gauge}
+          value={readinessScore === null ? null : `${readinessScore}`}
+          context={
+            readinessScore === null ? (
+              failed?.readiness ? (
+                'Score unavailable'
+              ) : (
+                'Finish onboarding to see your score'
+              )
+            ) : (
+              <>
+                {bandLabel ? `${bandLabel} · ` : ''}
+                {readiness?.next_step?.label ? `Next: ${readiness.next_step.label}` : 'out of 100'}
+              </>
+            )
+          }
+        />
+      )}
     </div>
   );
 }

@@ -90,6 +90,7 @@ function ProviderRow({
         size="sm"
         onClick={connected ? disconnect : connect}
         disabled={busy}
+        aria-label={`${connected ? "Disconnect" : "Connect"} ${label}`}
         className="min-h-11 shrink-0"
       >
         {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}

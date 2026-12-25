@@ -193,9 +193,9 @@ export function SignInFlow({ mode }: { mode: 'signin' | 'signup' }) {
       toast.info('Your old password was removed', {
         description: 'It was set before this email was confirmed. You can set a new one in Settings.',
       });
-    } else {
-      toast.success(result.created ? 'Welcome to Aspirely' : 'Welcome back');
     }
+    // The destination already welcomes the user. A second greeting overlays
+    // the onboarding controls on small screens.
     navigate(destination, { replace: true });
   };
 

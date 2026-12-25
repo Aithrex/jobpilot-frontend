@@ -14,6 +14,23 @@ import { TermsUpdateNotice } from "@/components/legal/TermsUpdateNotice";
 // (self-gates unless the signed-in user still lacks onboarding).
 const OnboardingWizard = lazy(() => import("@/components/onboarding/OnboardingWizard"));
 
+// Some browsers scroll a tabbed control to the viewport edge, underneath
+// the fixed navigation, even with scroll-padding on the root element.
+function revealMobileFocus(event: React.FocusEvent<HTMLElement>) {
+  const { target, currentTarget } = event;
+  if (target === currentTarget || !currentTarget.contains(target) || !target.matches(":focus-visible")) return;
+  requestAnimationFrame(() => {
+    if (document.activeElement !== target) return;
+    const nav = document.getElementById("workspace-mobile-nav");
+    if (!nav?.getClientRects().length) return;
+    const rect = target.getBoundingClientRect();
+    const limit = nav.getBoundingClientRect().top - 12;
+    if (rect.bottom > limit && rect.height < limit && rect.top < window.innerHeight) {
+      window.scrollBy({ top: rect.bottom - limit, behavior: "instant" });
+    }
+  });
+}
+
 function FullScreenLoader() {
   return (
     <div
@@ -87,10 +104,11 @@ export default function AppShell() {
             that supplies its own padding. */}
         <main
           id="main-content"
+          onFocusCapture={revealMobileFocus}
           // Focusable (not tabbable) so the skip link moves keyboard focus
           // into the page in every browser, not just the scroll position.
           tabIndex={-1}
-          className="flex-1 overflow-x-hidden pb-24 outline-none lg:pb-0"
+          className="flex-1 overflow-x-hidden pb-[calc(6rem+env(safe-area-inset-bottom))] outline-none lg:pb-0"
         >
           <AnimatedOutlet scope="destination" />
         </main>

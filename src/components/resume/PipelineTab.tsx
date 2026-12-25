@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import { useDashboardPanel, readFunnel } from "@/hooks/useDashboardPanel";
 import { toast } from "sonner";
 import {
-  TrendingUp, Ghost, Users, RefreshCw, AlertCircle, ArrowRight, Info, Send,
+  TrendingUp, Ghost, Users, RefreshCw, AlertCircle, ArrowRight, Info,
 } from "lucide-react";
 import { apiService } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -81,11 +82,13 @@ function GhostsCard({
   ghosts,
   onMark,
   marking,
+  pending,
   onNavigate,
 }: {
   ghosts: PipelineGhost[];
   onMark: (id: string) => void;
   marking: string | null;
+  pending: boolean;
   onNavigate?: (tab: string) => void;
 }) {
   return (
@@ -123,7 +126,7 @@ function GhostsCard({
                 variant="outline"
                 size="sm"
                 className="h-8 shrink-0 gap-1 text-xs"
-                disabled={marking === g.application_id}
+                disabled={!!marking || pending}
                 onClick={() => onMark(g.application_id)}
               >
                 {marking === g.application_id ? (
@@ -196,37 +199,35 @@ function CohortCard({ cohort }: { cohort: PipelineCohort }) {
   );
 }
 
+async function readGhosts() {
+  const { data } = await apiService.getPipelineGhosts();
+  return Array.isArray(data?.ghosts) ? data.ghosts : null;
+}
+
+async function readCohort() {
+  const { data } = await apiService.getPipelineCohort();
+  return data && (typeof data.your_callback_rate === "number" || data.insufficient) ? data : null;
+}
+
 export default function PipelineTab({ onNavigate }: PipelineTabProps) {
-  const [funnel, setFunnel] = useState<PipelineFunnel | null>(null);
-  const [ghosts, setGhosts] = useState<PipelineGhost[] | null>(null);
-  const [cohort, setCohort] = useState<PipelineCohort | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const funnel = useDashboardPanel(readFunnel);
+  const ghosts = useDashboardPanel(readGhosts);
+  const cohort = useDashboardPanel(readCohort);
   const [marking, setMarking] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    const [fR, gR, cR] = await Promise.all([
-      apiService.getPipelineFunnel().catch(() => ({ error: "x" } as const)),
-      apiService.getPipelineGhosts().catch(() => ({ error: "x" } as const)),
-      apiService.getPipelineCohort().catch(() => ({ error: "x" } as const)),
-    ]);
-    if ("data" in fR && fR.data) setFunnel(fR.data as PipelineFunnel);
-    if ("data" in gR && gR.data) setGhosts((gR.data as { ghosts: PipelineGhost[] }).ghosts || []);
-    if ("data" in cR && cR.data) setCohort(cR.data as PipelineCohort);
-    // Only hard-error when everything failed - partial data still renders.
-    if (!("data" in fR) && !("data" in gR) && !("data" in cR)) {
-      setError("Couldn't load your pipeline. Try again.");
-    }
-    setLoading(false);
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const loading = funnel.pending || ghosts.pending || cohort.pending;
+  const failures = [
+    funnel.failed && "funnel",
+    ghosts.failed && "quiet applications",
+    cohort.failed && "comparison",
+  ].filter(Boolean);
+  const load = () => {
+    void funnel.refresh();
+    void ghosts.refresh();
+    void cohort.refresh();
+  };
 
   const markGhost = async (id: string) => {
+    if (marking || ghosts.pending) return;
     setMarking(id);
     const res = await apiService.markPipelineGhosts([id]);
     setMarking(null);
@@ -234,7 +235,7 @@ export default function PipelineTab({ onNavigate }: PipelineTabProps) {
       toast.error("Couldn't mark as ghosted", { description: res.error });
       return;
     }
-    setGhosts((prev) => (prev ? prev.filter((g) => g.application_id !== id) : prev));
+    ghosts.update(rows => rows.filter(row => row.application_id !== id));
     toast.success("Marked as ghosted");
   };
 
@@ -252,47 +253,31 @@ export default function PipelineTab({ onNavigate }: PipelineTabProps) {
             Where your applications convert, which have gone quiet, and how you stack up.
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={load} disabled={loading} className="gap-1.5">
+        <Button variant="outline" size="sm" onClick={load} disabled={loading || !!marking} className="gap-1.5">
           <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} /> Refresh
         </Button>
       </div>
 
-      {loading && (
+      {failures.length > 0 && (
+        <div role="alert" className="flex items-start gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+          <div className="flex-1">Could not update {failures.join(", ")}. Previous data is shown where available.</div>
+          <Button variant="outline" size="sm" disabled={!!marking || loading} onClick={load}>Retry</Button>
+        </div>
+      )}
+      <div className="space-y-4">
+        {funnel.initial && <Skeleton className="h-64 rounded-2xl" />}
+        {funnel.value && <FunnelCard funnel={funnel.value} />}
         <div className="grid gap-4 lg:grid-cols-2">
-          <Skeleton className="h-64 rounded-2xl lg:col-span-2" />
-          <Skeleton className="h-56 rounded-2xl" />
-          <Skeleton className="h-56 rounded-2xl" />
-        </div>
-      )}
-
-      {!loading && error && (
-        <div className="flex items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-          <div className="flex-1">{error}</div>
-          <Button variant="outline" size="sm" onClick={load}>Retry</Button>
-        </div>
-      )}
-
-      {!loading && !error && (
-        <div className="space-y-4">
-          {funnel && <FunnelCard funnel={funnel} />}
-          <div className="grid gap-4 lg:grid-cols-2">
-            {ghosts && (
-              <GhostsCard ghosts={ghosts} onMark={markGhost} marking={marking} onNavigate={onNavigate} />
-            )}
-            {cohort && <CohortCard cohort={cohort} />}
-          </div>
-          {!funnel && !ghosts && !cohort && (
-            <div className="rounded-2xl border border-dashed border-border py-14 text-center">
-              <Send className="mx-auto mb-2 h-5 w-5 text-muted-foreground" />
-              <p className="text-sm text-muted-foreground">Apply to a few roles to see your pipeline analytics.</p>
-            </div>
+          {ghosts.initial && <Skeleton className="h-56 rounded-2xl" />}
+          {ghosts.value && (
+            <GhostsCard ghosts={ghosts.value} onMark={markGhost} pending={ghosts.pending} marking={marking} onNavigate={onNavigate} />
           )}
-
-          {/* Inbox capture - self-hides when the feature flag is off (404). */}
-          <MailIngressCard />
+          {cohort.initial && <Skeleton className="h-56 rounded-2xl" />}
+          {cohort.value && <CohortCard cohort={cohort.value} />}
         </div>
-      )}
+        <MailIngressCard />
+      </div>
     </div>
   );
 }

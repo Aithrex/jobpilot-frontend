@@ -5,6 +5,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { lazy, Suspense } from 'react';
+import { RouteScroll } from './components/RouteScroll';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ThemeProvider } from './components/theme-provider';
 import { AuthProvider } from './contexts/AuthContext';
@@ -137,6 +138,7 @@ function AppContent() {
       {/* The one confirmation dialog (`confirmAction`). */}
       <ConfirmHost />
       <BrowserRouter>
+        <RouteScroll />
         <Routes>
           {/* Public */}
           <Route path="/" element={<RootRoute />} />

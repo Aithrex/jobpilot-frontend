@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { usePublicSurface } from './_shared';
 import { LandingNav } from './LandingNav';
@@ -29,9 +30,19 @@ export function PublicPageShell({
   className?: string;
 }) {
   const surface = usePublicSurface();
+  const { hash } = useLocation();
   const mainRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
+    // Router links from Trust can reach a lazy document before its section
+    // exists. Resolve the fragment once the destination has mounted.
+    const target = hash && document.getElementById(hash.slice(1));
+    if (target && mainRef.current?.contains(target)) {
+      target.scrollIntoView({ block: 'start', behavior: 'instant' });
+      target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+      return;
+    }
     const heading = mainRef.current?.querySelector('h1');
     if (heading instanceof HTMLElement) {
       heading.setAttribute('tabindex', '-1');
@@ -44,7 +55,7 @@ export function PublicPageShell({
       heading.classList.add('outline-none');
       heading.focus({ preventScroll: true });
     }
-  }, []);
+  }, [hash]);
 
   return (
     <div

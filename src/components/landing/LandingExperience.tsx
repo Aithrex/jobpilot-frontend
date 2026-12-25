@@ -124,7 +124,7 @@ export default function LandingExperience() {
         />
       )}
 
-      <LandingNav />
+      <LandingNav sectionsVisible={!flowActive} />
       <main id="main">
         <Hero
           flow={flow}
@@ -157,7 +157,7 @@ export default function LandingExperience() {
           </>
         )}
       </main>
-      <LandingFooter />
+      <LandingFooter sectionsVisible={!flowActive} />
       {PaletteLab && (
         <Suspense fallback={null}>
           <PaletteLab />

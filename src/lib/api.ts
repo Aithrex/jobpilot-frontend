@@ -10,6 +10,8 @@
  * - /api/admin - Super-admin console (stats, users, feedback, quotas)
  */
 
+import type { KpiCard, TimelineEvent, NetworkContact, OfferItem, OutreachCampaign } from '../types/copilot';
+import type { ATSScores, JDAnalysis, PracticeQuestionResult, TailoredFullResume } from '../types/resume';
 import { userFacingError } from './errorCopy';
 import type { JobShareResult } from '../../extension/lib/jobLink.js';
 import { viewerTimeZone, viewerTzOffsetMinutes } from './viewerTimezone';
@@ -2540,9 +2542,9 @@ class ApiService {
   async saveTailoringRecord(data: {
     record_id?: string;
     jd_text?: string;
-    jd_analysis?: any;
-    tailored_resume?: any;
-    ats_scores?: any;
+    jd_analysis?: JDAnalysis;
+    tailored_resume?: TailoredFullResume;
+    ats_scores?: Partial<ATSScores>;
     base_resume_filename?: string;
     source_job_id?: string;
   }): Promise<ApiResponse<{ record_id: string; updated?: boolean }>> {
@@ -2805,7 +2807,7 @@ class ApiService {
 
   async downloadTailoredResume(
     tailoredResume: import('../types/resume').TailoredFullResume,
-    jdAnalysis: import('../types/resume').JDAnalysis,
+    jdAnalysis: Partial<JDAnalysis>,
     format: 'pdf' | 'docx',
     opts?: {
       recordId?: string;
@@ -2929,7 +2931,7 @@ class ApiService {
     return this.request(`/resume/tailoring-records/${recordId}`);
   }
 
-  async deleteTailoringRecord(recordId: string): Promise<ApiResponse<any>> {
+  async deleteTailoringRecord(recordId: string): Promise<ApiResponse<{ message: string; files_deleted: number }>> {
     return this.request(`/resume/tailoring-records/${recordId}`, {
       method: 'DELETE',
     });
@@ -2997,19 +2999,12 @@ class ApiService {
   async getPracticeQuestion(
     recordId: string,
     body: {
-      category:
-        | 'behavioral'
-        | 'technical'
-        | 'company'
-        | 'coding'
-        | 'system_design'
-        | 'case_study'
-        | 'data_challenge';
+      category: PracticeQuestionResult['category'];
       difficulty: import('../types/resume').QDifficulty;
       seen_titles?: string[];
       focus?: string;
     },
-  ): Promise<ApiResponse<{ category: string; difficulty: string; question: any }>> {
+  ): Promise<ApiResponse<PracticeQuestionResult>> {
     return this.request(
       `/resume/tailoring-records/${recordId}/practice-question`,
       { method: 'POST', body: JSON.stringify(body) },
@@ -3047,6 +3042,9 @@ class ApiService {
 
   async getCareerCopilotState(): Promise<
     ApiResponse<{
+      kpi_cards?: KpiCard[];
+      activity_timeline?: TimelineEvent[];
+      focus_distribution?: Record<string, number>;
       has_resume: boolean;
       messages: Array<{
         role: string;
@@ -3156,23 +3154,7 @@ class ApiService {
 
   async getOutreachCampaigns(): Promise<
     ApiResponse<{
-      campaigns: Array<{
-        campaign_id: string;
-        target_company: string;
-        target_role: string;
-        channel: string;
-        contacts: Array<{ name: string; title: string; notes: string }>;
-        sequence: Array<{
-          step: number;
-          action: string;
-          template: string;
-          status: string;
-          sent_at: string | null;
-          notes: string;
-        }>;
-        status: string;
-        created_at: string;
-      }>;
+      campaigns: OutreachCampaign[];
     }>
   > {
     return this.request('/resume/career-copilot/outreach/campaigns');
@@ -3183,7 +3165,7 @@ class ApiService {
     target_role: string;
     contacts?: Array<{ name: string; title: string; notes: string }>;
     channel: string;
-  }): Promise<ApiResponse<{ ok: boolean; campaign: any }>> {
+  }): Promise<ApiResponse<{ ok: boolean; campaign: OutreachCampaign }>> {
     return this.request(
       '/resume/career-copilot/outreach/create',
       { method: 'POST', body: JSON.stringify(body) },
@@ -3207,7 +3189,7 @@ class ApiService {
   async updateOutreachStep(
     campaignId: string,
     body: { step_index: number; status: string; notes?: string },
-  ): Promise<ApiResponse<{ ok: boolean; campaign: any }>> {
+  ): Promise<ApiResponse<{ ok: boolean; campaign: OutreachCampaign }>> {
     return this.request(
       `/resume/career-copilot/outreach/${campaignId}/step`,
       { method: 'PATCH', body: JSON.stringify(body) },
@@ -3417,7 +3399,7 @@ class ApiService {
 
   // --- Networking CRM ---
 
-  async getNetworkContacts(): Promise<ApiResponse<{ ok: boolean; contacts: any[] }>> {
+  async getNetworkContacts(): Promise<ApiResponse<{ ok: boolean; contacts: NetworkContact[] }>> {
     return this.request('/resume/career-copilot/network/contacts');
   }
 
@@ -3430,7 +3412,7 @@ class ApiService {
     notes?: string;
     last_contacted?: string;
     referral_status?: string;
-  }): Promise<ApiResponse<{ ok: boolean; contact: any }>> {
+  }): Promise<ApiResponse<{ ok: boolean; contact: NetworkContact }>> {
     return this.request(
       '/resume/career-copilot/network/contacts',
       { method: 'POST', body: JSON.stringify(body) },
@@ -3441,7 +3423,7 @@ class ApiService {
   async updateNetworkContact(
     contactId: string,
     body: Record<string, unknown>,
-  ): Promise<ApiResponse<{ ok: boolean; contact: any }>> {
+  ): Promise<ApiResponse<{ ok: boolean; contact: NetworkContact }>> {
     return this.request(
       `/resume/career-copilot/network/contacts/${encodeURIComponent(contactId)}`,
       { method: 'PUT', body: JSON.stringify(body) },
@@ -3481,11 +3463,11 @@ class ApiService {
 
   // --- Offer Workspace ---
 
-  async getOffers(): Promise<ApiResponse<{ ok: boolean; offers: any[] }>> {
+  async getOffers(): Promise<ApiResponse<{ ok: boolean; offers: OfferItem[] }>> {
     return this.request('/resume/career-copilot/offers');
   }
 
-  async addOffer(body: Record<string, unknown>): Promise<ApiResponse<{ ok: boolean; offer: any }>> {
+  async addOffer(body: Record<string, unknown>): Promise<ApiResponse<{ ok: boolean; offer: OfferItem }>> {
     return this.request(
       '/resume/career-copilot/offers',
       { method: 'POST', body: JSON.stringify(body) },
@@ -3496,7 +3478,7 @@ class ApiService {
   async updateOffer(
     offerId: string,
     body: Record<string, unknown>,
-  ): Promise<ApiResponse<{ ok: boolean; offer: any }>> {
+  ): Promise<ApiResponse<{ ok: boolean; offer: OfferItem }>> {
     return this.request(
       `/resume/career-copilot/offers/${encodeURIComponent(offerId)}`,
       { method: 'PUT', body: JSON.stringify(body) },
@@ -3515,7 +3497,7 @@ class ApiService {
   async compareOffers(): Promise<
     ApiResponse<{
       ok: boolean;
-      offers: any[];
+      offers: OfferItem[];
       comparison: {
         headline: string;
         recommendation: string;
@@ -3935,7 +3917,7 @@ class ApiService {
   }
 
   async unsubscribeNotifications() {
-    return this.request<{ ok: boolean }>('/resume/notifications/unsubscribe', {
+    return this.request<import('../types/notifications').NotificationPrefs>('/resume/notifications/unsubscribe', {
       method: 'POST',
       body: '{}',
     });
@@ -4176,6 +4158,11 @@ class ApiService {
 
   async getAdminStats() {
     return this.request<{
+      sign_ins?: {
+        measured_at: string;
+        accounts: Record<'24h' | '7d' | '30d', number>;
+        latest: Array<{ email: string; name: string | null; last_login: string }>;
+      } | null;
       total_users: number;
       users_7d: number;
       users_30d: number;
@@ -4377,7 +4364,7 @@ class ApiService {
    * caller simply scans.
    */
   async getBoardSnapshot(
-    params: import('../types/jobs').WorkdayJobsParams,
+    params: import('../types/jobs').WorkdayJobsParams & { include_preview?: boolean },
   ): Promise<ApiResponse<import('../types/jobs').BoardSnapshot>> {
     return this.request<import('../types/jobs').BoardSnapshot>(
       '/jobs/board/snapshot',

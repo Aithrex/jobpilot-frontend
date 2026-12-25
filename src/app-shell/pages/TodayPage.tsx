@@ -31,7 +31,7 @@
  * page, then swaps in KPIs/matches and drops Continue workspace setup.
  */
 import { computeInsights } from '@/components/tracker/trackerInsights';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -39,6 +39,7 @@ import { cn } from '@/lib/utils';
 import { fade } from '@/lib/motion';
 import { toTitleCase } from '@/lib/format';
 import { requestOnboardingOpen } from '@/components/onboarding/onboarding';
+import { useDashboardPanel, readFunnel } from '@/hooks/useDashboardPanel';
 import { apiService } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
 import type { DashboardOverview } from '@/types/overview';
@@ -63,9 +64,19 @@ interface TodayPageProps {
   userName?: string | null;
 }
 
-/** Did a settled fetch carry real data? (Rejections were caught to `{error}`.) */
-function ok<T>(r: { data?: T } | { error: string }): r is { data: T } {
-  return 'data' in r && !!(r as { data?: T }).data;
+async function readOverview(): Promise<DashboardOverview | null> {
+  const { data } = await apiService.getOverview();
+  return typeof data?.applications?.total === 'number' ? data : null;
+}
+
+async function readReadiness(): Promise<CareerReadiness | null> {
+  const { data } = await apiService.getCareerReadiness();
+  return Array.isArray(data?.dimensions) ? data : null;
+}
+
+async function readHistory(): Promise<TailoringRecord[] | null> {
+  const { data } = await apiService.listTailoringRecords({ view: 'list' });
+  return Array.isArray(data?.records) ? data.records : null;
 }
 
 function greeting(): string {
@@ -117,67 +128,34 @@ function ContinueWorkspaceSetup({ className }: { className?: string }) {
 export default function TodayPage({ userName }: TodayPageProps = {}) {
   const { user } = useAuth();
   const reduceMotion = useReducedMotion();
-  const [overview, setOverview] = useState<DashboardOverview | null>(null);
-  const [readiness, setReadiness] = useState<CareerReadiness | null>(null);
-  const [records, setRecords] = useState<TailoringRecord[] | null>(null);
-  const [funnel, setFunnel] = useState<PipelineFunnel | null>(null);
-
-  const [err, setErr] = useState({ overview: false, records: false, funnel: false });
-  const [loading, setLoading] = useState(true);
-  const [firstLoad, setFirstLoad] = useState(true);
-  // Announced to screen readers after a user-triggered Refresh completes.
+  const summary = useDashboardPanel(readOverview);
+  const career = useDashboardPanel(readReadiness);
+  const history = useDashboardPanel(readHistory);
+  // Only ask for the fallback if there is no usable tracker history.
+  const needFunnel = !history.pending && history.failed && !history.value;
+  const pipeline = useDashboardPanel(readFunnel, needFunnel);
+  const overview = summary.value;
+  const readiness = career.value;
+  const records = history.value;
+  const funnel = pipeline.value;
+  const loading = summary.pending || career.pending || history.pending || (needFunnel && pipeline.pending);
   const [refreshAnnouncement, setRefreshAnnouncement] = useState('');
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    const [ovR, crR, recordsR, pfR] = await Promise.all([
-      apiService.getOverview().catch(() => ({ error: 'x' }) as const),
-      apiService.getCareerReadiness().catch(() => ({ error: 'x' }) as const),
-      apiService.listTailoringRecords({ view: 'list' }).catch(() => ({ error: 'x' }) as const),
-      apiService.getPipelineFunnel().catch(() => ({ error: 'x' }) as const),
-    ]);
-
-    if (ok(ovR)) setOverview(ovR.data as DashboardOverview);
-    // Guard the backend's {}-error fallback - only accept a real readiness score.
-    if (ok(crR) && Array.isArray((crR.data as CareerReadiness).dimensions)) {
-      setReadiness(crR.data as CareerReadiness);
-    }
-    setRecords(ok(recordsR) ? recordsR.data.records : null);
-    if (ok(pfR) && Array.isArray((pfR.data as PipelineFunnel).stages)) {
-      setFunnel(pfR.data as PipelineFunnel);
-    }
-
-    setErr({
-      overview: !ok(ovR),
-      records: !ok(recordsR),
-      funnel: !ok(pfR),
-    });
-    setLoading(false);
-    setFirstLoad(false);
-    // Whether anything a panel depends on failed - the Refresh announcement.
-    return !ok(ovR) || !ok(recordsR) || !ok(pfR);
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  /** User-triggered refresh - same load, plus a polite completion announcement. */
-  const handleRefresh = useCallback(async () => {
+  const load = async () => {
     setRefreshAnnouncement('');
-    const anyFailed = await load();
-    setRefreshAnnouncement(
-      anyFailed
-        ? "Refresh finished, but some panels couldn't load. Use the retry buttons below."
-        : 'Dashboard updated',
-    );
-  }, [load]);
+    // This join only controls the announcement. Each result renders independently.
+    const results = await Promise.all([
+      summary.refresh(), career.refresh(), history.refresh(),
+    ]);
+    if (!results.includes(undefined)) {
+      setRefreshAnnouncement(results.every(Boolean) ? 'Dashboard updated' : 'Some panels could not update.');
+    }
+  };
 
   const displayName = userName ?? user?.name ?? user?.email?.split('@')[0] ?? null;
   const name = givenName(displayName);
-  const settled = !(firstLoad && loading);
-  const applicationCount = overview?.applications.total ?? records?.length ?? 0;
-  const countsUnknown = settled && err.overview && err.records;
+  const settled = !summary.initial && !history.initial;
+  const applicationCount = Math.max(overview?.applications.total ?? 0, records?.length ?? 0);
+  const countsUnknown = !overview && !records;
   const activity = useMemo(() => records ? summarizeApplicationActivity(records) : null, [records]);
   // The funnel comes from the SAME rows and the SAME rule as the tracker
   // (every stage an application reached), so Home and Tracker never disagree.
@@ -201,7 +179,14 @@ export default function TodayPage({ userName }: TodayPageProps = {}) {
       untracked_stages: [],
     };
   }, [records, funnel]);
-  const funnelFailed = records ? false : err.funnel;
+  const trendState = history.initial ? 'loading' : records ? 'ready' : 'error';
+  const funnelState = records ? 'ready' : history.initial || pipeline.initial ? 'loading' : funnel ? 'ready' : 'error';
+  const unavailable = [
+    summary.failed && 'role counts',
+    career.failed && 'career readiness',
+    history.failed && 'application history',
+    needFunnel && pipeline.failed && 'pipeline',
+  ].filter(Boolean);
   const firstRunHome = shouldShowFirstRunHome({
     onboarded: user?.onboarded,
     settled,
@@ -209,9 +194,6 @@ export default function TodayPage({ userName }: TodayPageProps = {}) {
     countsUnknown,
   });
   const setupOpen = user?.onboarded === false;
-
-  const panelState = (isErr: boolean): 'loading' | 'error' | 'ready' =>
-    firstLoad && loading ? 'loading' : isErr ? 'error' : 'ready';
 
   /**
    * Home is opened every day, so it gets the daily-surface budget only: one
@@ -261,36 +243,47 @@ export default function TodayPage({ userName }: TodayPageProps = {}) {
                 day: 'numeric',
               })}
             </p>
-            <h1 className="font-display text-[1.75rem] font-semibold leading-tight text-white sm:text-[2.125rem]">
+            <h1 className="font-display text-[1.75rem] font-semibold leading-tight break-words text-white sm:text-[2.125rem]">
               {greeting()}, {name}
             </h1>
             <p className="app-hero-muted max-w-prose text-body-sm">
-              Your strongest matches are below. Replies and next steps are in the tracker.
+              Find a role, tailor your resume or check for replies in your tracker.
             </p>
           </div>
           <p role="status" aria-live="polite" className="sr-only">
             {refreshAnnouncement}
           </p>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Link to="/app/jobs/for-you" className="app-hero-btn">
+          <div className="grid w-full grid-cols-[minmax(0,1fr)_auto] gap-2.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+            <Link to="/app/jobs/for-you" className="app-hero-btn col-span-2">
               See my matches <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+            <Link to="/app/resume/tailor" className="app-hero-btn-ghost col-span-2">
+              Tailor my resume
             </Link>
             <Link to="/app/apply/tracker" className="app-hero-btn-ghost">
               Open tracker
             </Link>
             <button
               type="button"
-              onClick={() => void handleRefresh()}
+              onClick={() => void load()}
               disabled={loading}
               aria-label="Refresh dashboard"
               title="Refresh"
-              className="app-hero-btn-ghost w-11 px-0 disabled:opacity-50"
+              className="app-hero-btn-ghost w-11 !px-0 disabled:opacity-50"
             >
               <RefreshCw className={cn('h-4 w-4', loading && 'animate-spin')} aria-hidden="true" />
             </button>
           </div>
         </div>
       </motion.header>
+
+      {unavailable.length > 0 && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-4 py-2 text-sm">
+          <span>Could not update {unavailable.join(', ')}. Previous data is shown where available.</span>
+          <button type="button" className="hit-target rounded-md px-2 font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+            disabled={loading} onClick={() => void load()}>Retry dashboard</button>
+        </div>
+      )}
 
       {setupOpen && (
         <div className="flex flex-col gap-2 rounded-container border border-primary/25 bg-primary/5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
@@ -307,7 +300,9 @@ export default function TodayPage({ userName }: TodayPageProps = {}) {
       <motion.section {...zoneFade} aria-label="Where you stand">
         <KpiRow
           orientation="grid"
-          loading={firstLoad && loading}
+          pending={{ overview: summary.initial, readiness: career.initial, funnel: funnelState === 'loading' }}
+          failed={{ overview: !overview && summary.failed, readiness: !readiness && career.failed, funnel: funnelState === 'error' }}
+          loading={summary.initial && history.initial && career.initial}
           overview={overview}
           readiness={readiness}
           applicationsToday={activity?.todayCount ?? null}
@@ -334,17 +329,17 @@ export default function TodayPage({ userName }: TodayPageProps = {}) {
       <motion.section {...zoneFade} aria-label="Trends" className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <ApplicationTrend
-            state={panelState(err.records)}
+            state={trendState}
             heatmap={activity?.heatmap ?? null}
             undatedCount={activity?.undatedCount ?? 0}
-            onRetry={() => void load()}
+            onRetry={() => void history.refresh()}
           />
         </div>
         <div className="lg:col-span-1">
           <ConversionFunnel
-            state={panelState(funnelFailed)}
+            state={funnelState}
             funnel={shownFunnel}
-            onRetry={() => void load()}
+            onRetry={() => void pipeline.refresh()}
           />
         </div>
       </motion.section>
@@ -352,9 +347,9 @@ export default function TodayPage({ userName }: TodayPageProps = {}) {
       {/* Zone 4 - Why? */}
       <motion.section {...zoneFade} aria-label="Recent applications">
         <RecentActivityPanel
-          state={panelState(err.records)}
+          state={trendState}
           applications={activity?.datedRecords ?? null}
-          onRetry={() => void load()}
+          onRetry={() => void history.refresh()}
         />
       </motion.section>
     </div>

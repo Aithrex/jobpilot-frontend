@@ -52,7 +52,7 @@ export function useTrackerData() {
     try {
       const resp = await apiService.listTailoringRecords({ view: 'list' });
       if (request !== latestRead.current) return;
-      if (resp.error || !resp.data) {
+      if (resp.error || !Array.isArray(resp.data?.records)) {
         // Track the failure so the page can offer a retry instead of
         // masquerading as an empty pipeline.
         setLoadError(resp.error || 'Could not load applications');

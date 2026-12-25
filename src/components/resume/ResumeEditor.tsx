@@ -236,7 +236,7 @@ export default function ResumeEditor({ resume: initialResume, jdAnalysis, record
     setResume(prev => ({ ...prev, summary: value }));
   }, []);
 
-  const updateExperience = useCallback((index: number, field: keyof ResumeExperience, value: any) => {
+  const updateExperience = useCallback((index: number, field: Exclude<keyof ResumeExperience, 'bullets'>, value: string) => {
     setResume(prev => {
       const exp = [...prev.experience];
       exp[index] = { ...exp[index], [field]: value };
@@ -246,7 +246,7 @@ export default function ResumeEditor({ resume: initialResume, jdAnalysis, record
 
   const updateBullet = useCallback((section: 'experience' | 'projects', index: number, bulletIdx: number, value: string) => {
     setResume(prev => {
-      const items = [...(prev[section] as any[])];
+      const items = [...prev[section]];
       const item = { ...items[index] };
       const bullets = [...item.bullets];
       bullets[bulletIdx] = value;
@@ -258,7 +258,7 @@ export default function ResumeEditor({ resume: initialResume, jdAnalysis, record
 
   const addBullet = useCallback((section: 'experience' | 'projects', index: number) => {
     setResume(prev => {
-      const items = [...(prev[section] as any[])];
+      const items = [...prev[section]];
       const item = { ...items[index] };
       item.bullets = [...item.bullets, ''];
       items[index] = item;
@@ -268,9 +268,9 @@ export default function ResumeEditor({ resume: initialResume, jdAnalysis, record
 
   const removeBullet = useCallback((section: 'experience' | 'projects', index: number, bulletIdx: number) => {
     setResume(prev => {
-      const items = [...(prev[section] as any[])];
+      const items = [...prev[section]];
       const item = { ...items[index] };
-      item.bullets = item.bullets.filter((_: any, i: number) => i !== bulletIdx);
+      item.bullets = item.bullets.filter((_, i) => i !== bulletIdx);
       items[index] = item;
       return { ...prev, [section]: items };
     });
@@ -287,7 +287,7 @@ export default function ResumeEditor({ resume: initialResume, jdAnalysis, record
     setResume(prev => ({ ...prev, experience: prev.experience.filter((_, i) => i !== index) }));
   }, []);
 
-  const updateProject = useCallback((index: number, field: keyof ResumeProject, value: any) => {
+  const updateProject = useCallback((index: number, field: Exclude<keyof ResumeProject, 'bullets'>, value: string) => {
     setResume(prev => {
       const projects = [...prev.projects];
       projects[index] = { ...projects[index], [field]: value };
@@ -328,7 +328,7 @@ export default function ResumeEditor({ resume: initialResume, jdAnalysis, record
   // Reorder items (move up/down)
   const moveItem = useCallback((section: 'experience' | 'projects' | 'education', from: number, to: number) => {
     setResume(prev => {
-      const items = [...(prev[section] as any[])];
+      const items = [...prev[section]];
       const [item] = items.splice(from, 1);
       items.splice(to, 0, item);
       return { ...prev, [section]: items };
@@ -338,7 +338,7 @@ export default function ResumeEditor({ resume: initialResume, jdAnalysis, record
   // Rewrite a single bullet via AI
   const handleRewriteBullet = useCallback(async (section: 'experience' | 'projects', index: number, bulletIdx: number) => {
     const key = `${section}-${index}-${bulletIdx}`;
-    const items = resume[section] as any[];
+    const items = resume[section];
     const bullet = items[index]?.bullets?.[bulletIdx];
     if (!bullet || rewritingBullet) return;
 

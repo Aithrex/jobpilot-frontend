@@ -128,12 +128,14 @@ export function CombinedJobsPanel({
     jobs,
     visibleJobs,
     loading,
+    preview,
     progress,
     ready,
     resumeSkillCount,
     hasResult,
     canSearch,
     titlesPending,
+    lastScanTitles,
     searchQueued,
     country,
     region,
@@ -511,17 +513,26 @@ export function CombinedJobsPanel({
         <div className="min-w-[14rem] flex-1" aria-live="polite">
           {loading ? (
             <p className="text-sm text-muted-foreground">
-              {progress.total > 0
-                ? `Checking ${progress.done} of ${progress.total} employer sites. ${roleCount} roles so far.`
-                : 'Searching employer sites...'}
+              {preview && roleCount > 0
+                ? 'Showing early matches while we check more employers.'
+                : progress.total > 0
+                  ? `Checking ${progress.done} of ${progress.total} employer sites. ${roleCount} roles so far.`
+                  : 'Searching employer sites...'}
             </p>
           ) : hasResult && roleCount > 0 ? (
             <ExperienceCountBreakdown emphasis className="text-sm" />
           ) : null}
           {searchQueued ? (
-            <p className="text-xs font-medium text-muted-foreground">Your updated search will run next.</p>
+            <p className="text-xs font-medium text-muted-foreground">Your full search is queued.</p>
           ) : titlesPending && (
-            <p className="text-xs font-medium text-warning">Title changes need Search.</p>
+            <p className="text-xs font-medium text-warning">
+              {roleCount > 0 && lastScanTitles?.length ? (
+                <span className="break-words" title={lastScanTitles.join(', ')}>
+                  Showing results for {lastScanTitles[0]}{lastScanTitles.length > 1 ? ` and ${lastScanTitles.length - 1} more` : ''}.{' '}
+                </span>
+              ) : null}
+              Press Search to use your edited titles.
+            </p>
           )}
         </div>
         {loading && (

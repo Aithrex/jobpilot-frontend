@@ -121,6 +121,7 @@ export default function EventsTab({ embedded }: EventsTabProps) {
         {TYPES.map((t) => (
           <button
             key={t.label}
+            aria-pressed={type === t.id}
             onClick={() => setType(t.id)}
             className={`rounded-full border px-3 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${type === t.id ? 'border-primary bg-primary/10 text-primary' : 'border-border hover:border-primary/40'}`}
           >

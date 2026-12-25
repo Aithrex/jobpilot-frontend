@@ -38,6 +38,7 @@ export function MobileNav() {
   return (
     <>
       <nav
+        id="workspace-mobile-nav"
         aria-label="Primary"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-border/70 glass-nav pb-[env(safe-area-inset-bottom)] shadow-pop lg:hidden"
       >

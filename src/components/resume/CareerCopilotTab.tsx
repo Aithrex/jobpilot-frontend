@@ -1,3 +1,4 @@
+import type { KpiCard, TimelineEvent, OutreachCampaign, NetworkContact, OfferItem } from "@/types/copilot";
 import { confirmAction } from '@/components/ui/confirm';
 import { notifyError } from '@/lib/notify';
 import {
@@ -86,28 +87,6 @@ type Track = {
   title: string;
   description: string;
   steps: Array<{ title: string; type: string; body: string }>;
-};
-
-type KpiCard = { label: string; value: string | number; trend?: string; icon?: string };
-
-type TimelineEvent = { type: string; description: string; timestamp: string };
-
-type OutreachCampaign = {
-  campaign_id: string;
-  target_company: string;
-  target_role: string;
-  channel: string;
-  contacts: Array<{ name: string; title: string; notes: string }>;
-  sequence: Array<{
-    step: number;
-    action: string;
-    template: string;
-    status: string;
-    sent_at: string | null;
-    notes: string;
-  }>;
-  status: string;
-  created_at: string;
 };
 
 type QuizQuestion = {
@@ -374,30 +353,6 @@ type MomentumData = {
   heatmap: Array<{ date: string; count: number }>;
 };
 
-type NetworkContact = {
-  contact_id: string;
-  name: string;
-  company?: string;
-  role?: string;
-  platform?: string;
-  relationship_strength?: string;
-  notes?: string;
-  referral_status?: string;
-};
-
-type OfferItem = {
-  offer_id: string;
-  company: string;
-  role: string;
-  base: number;
-  bonus: number;
-  equity: number;
-  location?: string;
-  remote?: boolean;
-  status?: string;
-  notes?: string;
-};
-
 export default function CareerCopilotTab() {
   // Core state
   const [loading, setLoading] = useState(true);
@@ -503,9 +458,9 @@ export default function CareerCopilotTab() {
     setNba(d.next_best_actions || []);
     setPlayground((d.playground as PlaygroundState) || null);
     setTracks(d.tracks || []);
-    if ((d as any).kpi_cards) setKpiCards((d as any).kpi_cards);
-    if ((d as any).activity_timeline) setTimeline((d as any).activity_timeline);
-    if ((d as any).focus_distribution) setFocusDist((d as any).focus_distribution);
+    if (d.kpi_cards) setKpiCards(d.kpi_cards);
+    if (d.activity_timeline) setTimeline(d.activity_timeline);
+    if (d.focus_distribution) setFocusDist(d.focus_distribution);
   }, []);
 
   const loadTimeline = useCallback(async () => {
@@ -545,7 +500,7 @@ export default function CareerCopilotTab() {
     ]);
     setSectionBusy((p) => ({ ...p, network: false }));
     if (contactsResp.error) setSectionError((p) => ({ ...p, network: contactsResp.error }));
-    if (contactsResp.data?.contacts) setNetworkContacts(contactsResp.data.contacts as NetworkContact[]);
+    if (contactsResp.data?.contacts) setNetworkContacts(contactsResp.data.contacts);
     if (insightsResp.data?.insights) setNetworkInsights(insightsResp.data.insights);
   }, []);
 
@@ -558,7 +513,7 @@ export default function CareerCopilotTab() {
     ]);
     setSectionBusy((p) => ({ ...p, offers: false }));
     if (offersResp.error) setSectionError((p) => ({ ...p, offers: offersResp.error }));
-    if (offersResp.data?.offers) setOffers(offersResp.data.offers as OfferItem[]);
+    if (offersResp.data?.offers) setOffers(offersResp.data.offers);
     if (compareResp.data?.comparison) setOfferCompare(compareResp.data.comparison);
   }, []);
 

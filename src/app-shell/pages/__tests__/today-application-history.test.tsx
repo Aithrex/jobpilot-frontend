@@ -70,6 +70,7 @@ describe('Home application history', () => {
     expect(within(recent).getByRole('link', { name: 'View all' })).toHaveAttribute('href', '/app/apply/tracker');
     expect(apiService.listTailoringRecords).toHaveBeenCalledWith({ view: 'list' });
     expect(apiService.listTailoringRecords).toHaveBeenCalledTimes(1);
+    expect(apiService.getPipelineFunnel).not.toHaveBeenCalled();
     expect(apiService.getApplicationStreak).not.toHaveBeenCalled();
     expect(apiService.getSavedJobs).not.toHaveBeenCalled();
   });

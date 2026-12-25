@@ -437,6 +437,8 @@ export interface SavedJobFilters {
 }
 
 export interface JobSearchResponse {
+  /** Sources still running when this partial result was published. */
+  pending?: string[];
   jobs: Job[];
   total: number;
   total_pages?: number;
@@ -472,6 +474,8 @@ export interface BatchSearchParams {
 }
 
 export interface BatchSearchResponse {
+  /** Sources still running when this partial result was published. */
+  pending?: string[];
   jobs: Job[];
   total: number;
   queries_executed: number;
@@ -675,6 +679,8 @@ export interface WorkdayJobsParams {
  *  ahead of time for exactly this request. */
 export interface BoardSnapshot {
   available: boolean;
+  /** A scored first page on a cache miss. All sources still need a full scan. */
+  preview?: boolean;
   /** All three tabs present, recent, and built on the viewer's current day:
    *  show it and do not scan. */
   fresh: boolean;

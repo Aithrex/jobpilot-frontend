@@ -880,6 +880,13 @@
     scroll-padding-top: 64px;
   }
 
+  /* Keep focused fields and anchor targets clear of the fixed workspace navigation. */
+  @media (max-width: 1023px) {
+    html:has(#main-content) {
+      scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+    }
+  }
+
   /* Targeted, lightweight color transitions on common surfaces only.
   Applying to `*` causes a global repaint storm during theme toggle and
   makes every hover/focus feel sluggish. */
@@ -1778,11 +1785,11 @@
     transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 .app-hero-btn {
-  background-color: hsl(47 100% 62%);
-  color: hsl(224 32% 10%);
+  background-color: hsl(var(--cobalt-fill-dark-hsl));
+  color: hsl(var(--n-canvas-dark-hsl));
 }
 .app-hero-btn:hover {
-  background-color: hsl(47 100% 68%);
+  background-color: hsl(var(--cobalt-hover-dark-hsl));
 }
 .app-hero-btn-ghost {
   color: hsl(0 0% 100%);
@@ -2757,4 +2764,11 @@ class names that bypass the component-layer `.bg-*` rules above. */
   :where(button, [role='button'], [role='tab'], summary):active {
     scale: none;
   }
+}
+
+/* Keep the dialog's solid option opaque even when a browser disables backdrop blur. */
+[role='dialog'].dialog-solid {
+  background-color: hsl(var(--card)) !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }

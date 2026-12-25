@@ -6,15 +6,16 @@ import {
 } from "lucide-react";
 import { AiDisclosure } from "@/components/ai/AiDisclosure";
 import { apiService } from "@/lib/api";
-import type { QDifficulty, MockEvaluation } from "@/types/resume";
+import type { QDifficulty, MockEvaluation, PracticeQuestionResult } from "@/types/resume";
 import { DifficultyBadge, Spinner } from "./PracticeCards";
-import { asStrArray, sanitize } from "./prepUtils";
+import { asStrArray, isPrepObject, sanitize } from "./prepUtils";
 import type { NormalizedPrep } from "./prepUtils";
 
 // The model sometimes returns evaluation list fields as JSON-encoded strings
 // or single strings. Normalise defensively so the render never crashes.
-function normalizeEvaluation(raw: any): MockEvaluation {
-  const scoreRaw = raw?.score;
+function normalizeEvaluation(input: unknown): MockEvaluation {
+  const raw = isPrepObject(input) ? input : {};
+  const scoreRaw = raw.score;
   let score = 0;
   if (typeof scoreRaw === "number") score = Math.round(scoreRaw);
   else if (typeof scoreRaw === "string") {
@@ -23,17 +24,16 @@ function normalizeEvaluation(raw: any): MockEvaluation {
   }
   return {
     score: Math.max(0, Math.min(100, score)),
-    verdict: raw?.verdict ? sanitize(String(raw.verdict)) : "",
-    strengths: asStrArray(raw?.strengths),
-    improvements: asStrArray(raw?.improvements),
-    missing_points: asStrArray(raw?.missing_points),
-    model_answer: raw?.model_answer ? sanitize(String(raw.model_answer)) : "",
+    verdict: raw.verdict ? sanitize(String(raw.verdict)) : "",
+    strengths: asStrArray(raw.strengths),
+    improvements: asStrArray(raw.improvements),
+    missing_points: asStrArray(raw.missing_points),
+    model_answer: raw.model_answer ? sanitize(String(raw.model_answer)) : "",
   };
 }
 
-type Category =
-  | "behavioral" | "technical" | "company"
-  | "coding" | "system_design" | "case_study" | "data_challenge" | "mixed";
+type QuestionCategory = PracticeQuestionResult["category"];
+type Category = QuestionCategory | "mixed";
 
 const CATEGORIES: { key: Category; label: string; icon: LucideIcon }[] = [
   { key: "mixed",          label: "Mixed",        icon: Shuffle },
@@ -58,7 +58,7 @@ interface CurrentQ {
   text: string;
   kind: Category;
   difficulty?: QDifficulty;
-  meta?: any;
+  seenTitle: string;
 }
 
 export default function MockInterview({
@@ -90,7 +90,7 @@ export default function MockInterview({
       system_design: prep.systemDesign,
       case_study: prep.cases,
       data_challenge: prep.data,
-    } as Record<string, any[]>;
+    };
   }, [prep]);
 
   // Timer
@@ -107,21 +107,26 @@ export default function MockInterview({
 
   const pickFromBank = (chosenCat: Category, chosenDiff: QDifficulty | "mixed"): CurrentQ | null => {
     if (!banks) return null;
-    const tryCat = (c: Category): CurrentQ | null => {
-      const items = banks[c] || [];
-      const pool = items.filter((it: any) => {
-        const title = it.question || it.title;
+    const tryCat = (c: QuestionCategory): CurrentQ | null => {
+      const items = banks[c];
+      const pool = items.filter((it) => {
+        const title = "question" in it ? it.question : it.title;
         if (!title) return false;
         if (chosenDiff !== "mixed" && it.difficulty && it.difficulty !== chosenDiff) return false;
         return !seen.includes(title);
       });
       if (pool.length === 0) return null;
       const pick = pool[Math.floor(Math.random() * pool.length)];
-      const text = (pick.question || `${pick.title || ""}\n\n${pick.problem_statement || pick.scenario || pick.scope || ""}`).trim();
-      return { text, kind: c, difficulty: pick.difficulty, meta: pick };
+      const seenTitle = "question" in pick ? pick.question : pick.title;
+      const body = "problem_statement" in pick ? pick.problem_statement
+        : "scenario" in pick ? pick.scenario
+        : "scope" in pick ? pick.scope
+        : "";
+      const text = [seenTitle, body].join("\n\n").trim();
+      return { text, kind: c, difficulty: pick.difficulty, seenTitle };
     };
     if (chosenCat === "mixed") {
-      const pool: Category[] = ["behavioral", "technical", "company", "coding", "system_design", "case_study", "data_challenge"];
+      const pool: QuestionCategory[] = ["behavioral", "technical", "company", "coding", "system_design", "case_study", "data_challenge"];
       const shuffled = pool.sort(() => Math.random() - 0.5);
       for (const c of shuffled) {
         const q = tryCat(c);
@@ -134,9 +139,9 @@ export default function MockInterview({
 
   const fetchFresh = async (chosenCat: Category, chosenDiff: QDifficulty | "mixed"): Promise<CurrentQ | null> => {
     const category = chosenCat === "mixed" ? "behavioral" : chosenCat;
-    const difficulty = (chosenDiff === "mixed" ? "medium" : chosenDiff) as QDifficulty;
+    const difficulty = chosenDiff === "mixed" ? "medium" : chosenDiff;
     const r = await apiService.getPracticeQuestion(recordId, {
-      category: category as any,
+      category,
       difficulty,
       seen_titles: seen.slice(0, 20),
     });
@@ -146,31 +151,15 @@ export default function MockInterview({
     //  1. {category, difficulty, question: {...}} - the preferred wrap
     //  2. {category, difficulty, ...fields} - fields at top level
     //  3. {...fields} directly - no metadata wrap
-    const raw: any = r.data;
-    let q: any = raw.question;
-    if (!q || typeof q !== "object") {
-      // Strip metadata and use the remaining fields as the question object
-      const { category: _c, difficulty: _d, ...rest } = raw as any;
-      q = rest;
-    }
-    // Unwrap if the model double-wrapped (e.g. {question: {question: "..."}})
-    if (q && typeof q === "object" && typeof q.question === "object") {
-      q = q.question;
-    }
-    if (!q || (typeof q !== "object")) return null;
-
-    // Build the display text - works for every category shape
-    let text = "";
-    if (typeof q.question === "string") {
-      text = q.question;
-    } else {
-      const title = q.title ? `${q.title}\n\n` : "";
-      const body = q.problem_statement || q.scenario || q.scope || q.deliverable || "";
-      text = `${title}${body}`.trim();
-    }
+    const raw: unknown = r.data;
+    if (!isPrepObject(raw)) return null;
+    const payload = isPrepObject(raw.question) ? raw.question : raw;
+    const q = isPrepObject(payload.question) ? payload.question : payload;
+    const title = typeof q.title === "string" ? q.title : "";
+    const body = q.problem_statement || q.scenario || q.scope || q.deliverable || "";
+    const text = typeof q.question === "string" ? q.question : [title, body].join("\n\n").trim();
     if (!text) return null;
-
-    return { text, kind: category as Category, difficulty, meta: q };
+    return { text, kind: category, difficulty, seenTitle: typeof q.question === "string" ? q.question : title || text };
   };
 
   const nextQuestion = async () => {
@@ -181,7 +170,8 @@ export default function MockInterview({
     setGenerating(false);
     if (!q) { toast.error("Couldn't get a question. Try another category."); return; }
     setCurrent(q);
-    setSeen(prev => [...prev, (q!.meta.question || q!.meta.title || q!.text).slice(0, 200)]);
+    const seenTitle = q.seenTitle.slice(0, 200);
+    setSeen(prev => [...prev, seenTitle]);
     setTimerActive(true);
   };
 

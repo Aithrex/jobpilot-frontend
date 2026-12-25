@@ -46,9 +46,9 @@ export function GuestFlowShell({ flow }: { flow: GuestFlow }) {
     if (prevStepRef.current === step) return;
     prevStepRef.current = step;
     if (step === 'hero') return;
-    const t = window.setTimeout(() => stepSectionRef.current?.focus(), 340);
+    const t = window.setTimeout(() => stepSectionRef.current?.focus(), reduceMotion ? 0 : 340);
     return () => window.clearTimeout(t);
-  }, [step]);
+  }, [step, reduceMotion]);
 
   const recognized = !!session?.recognized;
   // recognized_name arrives identity-normalized (lowercased); restore display casing.
@@ -90,7 +90,9 @@ export function GuestFlowShell({ flow }: { flow: GuestFlow }) {
         </motion.div>
       )}
 
-      <AnimatePresence mode="wait">
+      {/* Reduced motion has no exit to wait for. Show the new step immediately,
+          including when polling resolves before the next paint. */}
+      <AnimatePresence mode={reduceMotion ? 'sync' : 'wait'}>
         {step === 'parsing' && (
           <motion.section
             key="parsing"

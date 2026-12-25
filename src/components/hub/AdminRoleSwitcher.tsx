@@ -39,10 +39,10 @@ export default function AdminRoleSwitcher({ override, onChange }: AdminRoleSwitc
         value={override?.role ?? ""}
         onValueChange={(v) => onChange({ ...override, role: v })}
       >
-        <SelectTrigger className="h-8 w-[190px] text-xs">
+        <SelectTrigger aria-label="Preview role" disabled={!roles.length} className="h-10 w-[190px] text-sm">
           <SelectValue placeholder="Preview role…" />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent position="item-aligned">
           {roles.map((r) => (
             <SelectItem key={r.key} value={r.key} className="text-xs">
               {r.label}
@@ -55,10 +55,10 @@ export default function AdminRoleSwitcher({ override, onChange }: AdminRoleSwitc
         value={override?.difficulty ?? ""}
         onValueChange={(v) => onChange({ ...override, difficulty: v })}
       >
-        <SelectTrigger className="h-8 w-[130px] text-xs">
+        <SelectTrigger aria-label="Preview difficulty" disabled={!difficulties.length} className="h-10 w-[140px] text-sm">
           <SelectValue placeholder="Difficulty…" />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent position="item-aligned">
           {difficulties.map((d) => (
             <SelectItem key={d.key} value={d.key} className="text-xs">
               {d.label}

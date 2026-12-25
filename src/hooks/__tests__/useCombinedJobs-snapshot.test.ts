@@ -62,6 +62,63 @@ describe('useCombinedJobs reads the stored board first', () => {
     });
   });
 
+  it('paints the initial matches while scanning and replaces each source independently', async () => {
+    api.getBoardSnapshot.mockResolvedValue({ data: {
+      available: true, preview: true, fresh: false, built_at: null, age_seconds: null,
+      sources: { workday: tab('early'), careers: tab('partial'), mncs: null },
+    } });
+    let finish!: (response: { data: ReturnType<typeof tab> }) => void;
+    api.searchWorkdayJobs.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    let fail!: (response: { error: string }) => void;
+    api.searchCareerPagesJobs.mockImplementationOnce(() => new Promise(resolve => { fail = resolve; }));
+    const { result } = renderHook(() => useCombinedJobs(true));
+    let running!: ReturnType<typeof result.current.run>;
+    await act(async () => { running = result.current.run(false, {}, 'initial'); });
+    expect(api.getBoardSnapshot).toHaveBeenCalledWith(expect.objectContaining({ include_preview: true }));
+    expect(result.current.loading).toBe(true);
+    expect(result.current.refreshing).toBe(false);
+    expect(result.current.builtAt).toBeNull();
+    const ids = () => result.current.jobs.map((j) => j.job_id).sort();
+    expect(ids()).toEqual(['early', 'm2', 'partial']);
+    await act(async () => { finish({ data: tab('full') }); });
+    expect(ids()).toEqual(['full', 'm2', 'partial']);
+    await act(async () => {
+      api.searchCareerPagesJobs.mock.calls[0][1](tab('unfinished'));
+      fail({ error: 'Network down' });
+      await running;
+    });
+    expect(ids()).toEqual(['full', 'm2', 'partial']);
+    expect(result.current.states.careers.error).toBeTruthy();
+    expect(result.current.pendingNewCount).toBe(0);
+    expect(result.current.loading).toBe(false);
+    for (const fn of [api.searchWorkdayJobs, api.searchCareerPagesJobs, api.searchMncJobs]) {
+      expect(fn).toHaveBeenCalledTimes(1);
+      expect(fn.mock.calls[0][0]).not.toHaveProperty('include_preview');
+    }
+  });
+
+  it('discards a previous account’s delayed preview without scanning under the new account', async () => {
+    const token = (sub: string) => 'header.' + btoa(JSON.stringify({ sub })) + '.signature';
+    localStorage.setItem('auth_token', token('first@example.test'));
+    try {
+      let finish!: (response: unknown) => void;
+      api.getBoardSnapshot.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+      const { result } = renderHook(() => useCombinedJobs(true));
+      let running!: ReturnType<typeof result.current.run>;
+      await act(async () => { running = result.current.run(false, {}, 'initial'); });
+      localStorage.setItem('auth_token', token('next@example.test'));
+      await act(async () => {
+        finish({ data: { ...snapshot(false).data, preview: true } });
+        await running;
+      });
+      expect(result.current.jobs).toEqual([]);
+      expect(result.current.loading).toBe(false);
+      expect(api.searchWorkdayJobs).not.toHaveBeenCalled();
+    } finally {
+      localStorage.removeItem('auth_token');
+    }
+  });
+
   it('a stale board stays on screen and is updated behind it (owner, 2026-11-16: a reload must not scan again)', async () => {
     api.getBoardSnapshot.mockResolvedValue(snapshot(false, { workday: tab('w1') } as never));
     const { result } = renderHook(() => useCombinedJobs(true));
@@ -93,8 +150,11 @@ describe('useCombinedJobs reads the stored board first', () => {
     expect(result.current.jobs).toHaveLength(3);
   });
 
-  it('Sync now always scans and never reads the stored board', async () => {
+  it('Sync now on an existing board skips the snapshot and always scans', async () => {
+    api.getBoardSnapshot.mockResolvedValue(snapshot(true));
     const { result } = renderHook(() => useCombinedJobs(true));
+    await act(async () => { await result.current.run(false, {}, 'initial'); });
+    api.getBoardSnapshot.mockClear();
     await act(async () => { await result.current.run(true, {}, 'manual'); });
     expect(api.getBoardSnapshot).not.toHaveBeenCalled();
     expect(api.searchMncJobs.mock.calls[0][0]).toMatchObject({ force_refresh: true });

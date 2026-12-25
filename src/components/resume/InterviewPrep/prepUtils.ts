@@ -15,8 +15,8 @@ import type {
 
 export function sanitize(s: string): string {
   return s
-    .replace(/^[\s"'\[\{`]+/, "")
-    .replace(/[\s"'\]\}`]+$/, "")
+    .replace(/^[\s"'[{`]+/, "")
+    .replace(/[\s"'\]}`]+$/, "")
     .replace(/^\*\*|\*\*$/g, "")
     .replace(/\*\*(.+?)\*\*/g, "$1")
     .replace(/\s+/g, " ")
@@ -26,16 +26,20 @@ export function sanitize(s: string): string {
 export function tryParseJSON(raw: string): unknown | null {
   const s = raw.trim();
   if (!s) return null;
-  if (!/^[\[\{]|^```/.test(s)) return null;
+  if (!/^[[{]|^```/.test(s)) return null;
   const cleaned = s.replace(/^```(?:json)?\s*/i, "").replace(/```$/, "").trim();
   try { return JSON.parse(cleaned); } catch { /* fall through */ }
   try { return JSON.parse(cleaned.replace(/\\n/g, "\n").replace(/\\"/g, '"')); } catch { return null; }
 }
 
+export function isPrepObject(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
 export function asStrArray(v: unknown): string[] {
   if (Array.isArray(v)) return v.flatMap(asStrArray);
-  if (v && typeof v === "object") {
-    const q = (v as any).question ?? (v as any).q ?? (v as any).text;
+  if (isPrepObject(v)) {
+    const q = v.question ?? v.q ?? v.text;
     if (q) return [sanitize(String(q))];
   }
   if (typeof v === "string") {
@@ -51,15 +55,15 @@ export function asStrArray(v: unknown): string[] {
 
 export function asQArray(v: unknown): InterviewPrepQuestion[] {
   if (Array.isArray(v)) return v.flatMap(asQArray);
-  if (v && typeof v === "object") {
-    const q = (v as any).question ?? (v as any).q;
+  if (isPrepObject(v)) {
+    const q = v.question ?? v.q;
     if (q) {
-      const ao = (v as any).answer_outline ?? (v as any).defense;
+      const ao = v.answer_outline ?? v.defense;
       return [{
         question: sanitize(String(q)),
-        why_asked: (v as any).why_asked ? sanitize(String((v as any).why_asked)) : undefined,
+        why_asked: v.why_asked ? sanitize(String(v.why_asked)) : undefined,
         answer_outline: ao ? sanitize(String(ao)) : undefined,
-        difficulty: normalizeDifficulty((v as any).difficulty),
+        difficulty: normalizeDifficulty(v.difficulty),
       }];
     }
   }
@@ -90,13 +94,13 @@ function normalizeDifficulty(x: unknown): QDifficulty | undefined {
   return undefined;
 }
 
-function asObjArray<T>(v: unknown, shape: (o: any) => T | null): T[] {
+function asObjArray<T>(v: unknown, shape: (o: Record<string, unknown>) => T | null): T[] {
   if (Array.isArray(v)) {
     return v.map(item => {
-      if (item && typeof item === "object") return shape(item);
+      if (isPrepObject(item)) return shape(item);
       if (typeof item === "string") {
         const parsed = tryParseJSON(item);
-        if (parsed && typeof parsed === "object") return shape(parsed);
+        if (isPrepObject(parsed)) return shape(parsed);
       }
       return null;
     }).filter((x): x is T => x !== null);
@@ -109,7 +113,7 @@ function asObjArray<T>(v: unknown, shape: (o: any) => T | null): T[] {
 }
 
 export function asCodingArray(v: unknown): CodingProblem[] {
-  return asObjArray<CodingProblem>(v, (o: any) => {
+  return asObjArray<CodingProblem>(v, (o) => {
     if (!o?.title && !o?.problem_statement) return null;
     return {
       title: sanitize(String(o.title || "Untitled")),
@@ -117,11 +121,14 @@ export function asCodingArray(v: unknown): CodingProblem[] {
       problem_statement: sanitize(String(o.problem_statement || "")),
       constraints: asStrArray(o.constraints),
       examples: Array.isArray(o.examples)
-        ? o.examples.map((e: any) => ({
-            input: sanitize(String(e?.input ?? "")),
-            output: sanitize(String(e?.output ?? "")),
-            explanation: e?.explanation ? sanitize(String(e.explanation)) : undefined,
-          }))
+        ? o.examples.map((example: unknown) => {
+            const e = isPrepObject(example) ? example : {};
+            return {
+              input: sanitize(String(e.input ?? "")),
+              output: sanitize(String(e.output ?? "")),
+              explanation: e.explanation ? sanitize(String(e.explanation)) : undefined,
+            };
+          })
         : [],
       hints: asStrArray(o.hints),
       approach: o.approach ? sanitize(String(o.approach)) : undefined,
@@ -132,7 +139,7 @@ export function asCodingArray(v: unknown): CodingProblem[] {
 }
 
 export function asCaseArray(v: unknown): CaseStudy[] {
-  return asObjArray<CaseStudy>(v, (o: any) => {
+  return asObjArray<CaseStudy>(v, (o) => {
     if (!o?.title && !o?.scenario) return null;
     return {
       title: sanitize(String(o.title || "Untitled")),
@@ -146,7 +153,7 @@ export function asCaseArray(v: unknown): CaseStudy[] {
 }
 
 export function asSystemDesignArray(v: unknown): SystemDesignPrompt[] {
-  return asObjArray<SystemDesignPrompt>(v, (o: any) => {
+  return asObjArray<SystemDesignPrompt>(v, (o) => {
     if (!o?.title && !o?.scope) return null;
     return {
       title: sanitize(String(o.title || "Untitled")),
@@ -160,7 +167,7 @@ export function asSystemDesignArray(v: unknown): SystemDesignPrompt[] {
 }
 
 export function asDataChallengeArray(v: unknown): DataChallenge[] {
-  return asObjArray<DataChallenge>(v, (o: any) => {
+  return asObjArray<DataChallenge>(v, (o) => {
     if (!o?.title && !o?.scenario) return null;
     return {
       title: sanitize(String(o.title || "Untitled")),

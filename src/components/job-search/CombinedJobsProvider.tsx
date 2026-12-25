@@ -388,8 +388,11 @@ export function CombinedJobsProvider({ children }: { children: React.ReactNode }
   const rememberLevel = useCallback((id: string, url: string, level: DescriptionLevel) => {
     setDescriptions((current) => new Map(current).set(JSON.stringify([id, url]), level));
   }, []);
-  const available = useMemo(() => showRelated ? feed.jobs : feed.jobs.filter(job => !job.related_opportunity),
-    [feed.jobs, showRelated]);
+  const available = useMemo(() => {
+    // A fast preview can beat the applied-job index to the browser.
+    if (feed.preview && !showApplied && loadingSaved) return [];
+    return showRelated ? feed.jobs : feed.jobs.filter(job => !job.related_opportunity);
+  }, [feed.jobs, feed.preview, loadingSaved, showApplied, showRelated]);
   const jobs = useMemo(() => descriptions.size ? available.map((job) =>
     withDescriptionLevel(job, descriptions.get(JSON.stringify([job.job_id, job.apply_link || '']))),
   ) : available, [descriptions, available]);
@@ -407,11 +410,13 @@ export function CombinedJobsProvider({ children }: { children: React.ReactNode }
   useEffect(() => {
     if (chosenRecency !== null || datedSearch.current === scannedTitlesKey ||
         !started || !feed.ready || !feed.hasResult ||
-        feed.loading || feed.refreshing || loadingSaved) return;
-    datedSearch.current = scannedTitlesKey;
+        (feed.loading && !feed.preview) || loadingSaved) return;
+    // A preview or stale board can contain this week's matches but none today.
+    // Pick the right window now and confirm it when all scans finish.
+    if (!feed.preview && !feed.refreshing) datedSearch.current = scannedTitlesKey;
     setDefaultRecency(selection.initialRecency);
   }, [chosenRecency, scannedTitlesKey, started, feed.ready, feed.hasResult, feed.loading, feed.refreshing,
-    loadingSaved, selection.initialRecency]);
+    feed.preview, loadingSaved, selection.initialRecency]);
 
   const ensureStarted = useCallback(() => setStarted(true), []);
 
@@ -499,10 +504,15 @@ export function CombinedJobsProvider({ children }: { children: React.ReactNode }
     else startSync(false);
   }, [startSync]);
   useEffect(() => {
-    if (!searchQueued || feed.loading || feed.refreshing || !feed.ready) return;
+    if (!searchQueued || !feed.ready) return;
+    if (feed.loading || feed.refreshing) {
+      if (feed.canSearch && feed.titlesPending) feed.prepareSearch(BOARD_SCAN);
+      return;
+    }
     setSearchQueued(false);
     if (feed.canSearch) startSync(true);
-  }, [searchQueued, feed.loading, feed.refreshing, feed.ready, feed.canSearch, startSync]);
+  }, [searchQueued, feed.loading, feed.refreshing, feed.ready, feed.canSearch, feed.titlesPending,
+    feed.titles, feed.prepareSearch, startSync]);
   useEffect(() => {
     if (syncRevision === seenRevision.current) return;
     seenRevision.current = syncRevision;

@@ -32,6 +32,7 @@ vi.mock('@/lib/api', () => ({
   companyLogoSrc: (logoUrl?: string | null) => logoUrl ?? null,
   apiService: {
     getTitleSeed: vi.fn(),
+    getBoardSnapshot: vi.fn(),
     getResume: vi.fn(),
     suggestPipelineFilters: vi.fn(),
     searchWorkdayJobs: vi.fn(),
@@ -161,6 +162,7 @@ beforeEach(() => {
   localStorage.clear();
   resetJobTitlesStore();
   api.getTitleSeed.mockResolvedValue(okTitleSeed());
+  api.getBoardSnapshot.mockResolvedValue({ data: { available: false } });
   api.getResume.mockResolvedValue({
     data: { resume: { job_titles: RESUME_TITLES } },
     status: 200,
@@ -178,6 +180,30 @@ beforeEach(() => {
 });
 
 describe('shared job titles', () => {
+  test('displays eligible preview cards before scans settle and rolls them into the full board', async () => {
+    const job = (id: string) => ({
+      job_id: id, title: `Backend Engineer ${id}`, company: `Acme ${id}`, seniority: 'entry',
+      days_ago: 2, match_score: 88, geo_us: true, apply_link: `https://example.com/jobs/${id}`,
+    });
+    api.getSavedJobs.mockResolvedValueOnce({ data: { jobs: [{ job_id: 'applied', status: 'applied' }] } });
+    api.getBoardSnapshot.mockResolvedValueOnce({ data: {
+      available: true, preview: true, fresh: false,
+      sources: { workday: { ...okScan().data, jobs: [job('early'), job('applied')] } },
+    } });
+    let settle!: (result: unknown) => void;
+    api.searchWorkdayJobs.mockImplementationOnce(() => new Promise(resolve => { settle = resolve; }));
+    renderJobFeed();
+    await screen.findByText(/Backend Engineer early/i);
+    expect(screen.getByText(/Showing early matches/)).toBeInTheDocument();
+    expect(screen.queryByText(/Backend Engineer applied/i)).not.toBeInTheDocument();
+    await act(async () => settle({ data: { ...okScan().data, jobs: [job('complete')] } }));
+    await screen.findByText(/Backend Engineer complete/i);
+    await waitFor(() => expect(screen.queryByText(/Backend Engineer early/i)).not.toBeInTheDocument());
+    expect(screen.queryByText(/Showing early matches/)).not.toBeInTheDocument();
+    expect(api.getBoardSnapshot).toHaveBeenCalledTimes(1);
+    for (const fn of SEARCH_FNS) expect(api[fn]).toHaveBeenCalledTimes(1);
+  });
+
   test('Search commits a typed title without Enter and queues one search behind a running scan', async () => {
     let finish!: (result: ReturnType<typeof okScan>) => void;
     api.searchWorkdayJobs.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));

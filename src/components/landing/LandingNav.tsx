@@ -43,7 +43,7 @@ import { PUBLIC_NAV, SECTION_LINKS, useSectionJump } from './_shared';
  * pushes its own entry, because that was a real navigation the reader chose.
  */
 function useSectionSpy(enabled: boolean): string | null {
-  const [active, setActive] = useState<string | null>(null);
+  const [active, setActive] = useState<string | null | undefined>(undefined);
 
   useEffect(() => {
     if (!enabled) return;
@@ -81,26 +81,28 @@ function useSectionSpy(enabled: boolean): string | null {
   }, [enabled]);
 
   useEffect(() => {
+    if (!enabled || active === undefined) return;
     const { pathname, search, hash } = window.location;
     const next = active ? `#${active}` : '';
-    if (hash === next) return;
-    window.history.replaceState(null, '', `${pathname}${search}${next}`);
-  }, [active]);
+    if (hash === next || (!active && !SECTION_LINKS.some(link => link.href === hash))) return;
+    window.history.replaceState(window.history.state, '', `${pathname}${search}${next}`);
+  }, [active, enabled]);
 
   // Back at the very top, the URL is just the page. This is deliberately not
   // left to the observer: the sections unmount once a real upload takes over
   // the page, and an observer with no targets can never clear anything.
   useEffect(() => {
+    if (!enabled) return;
     const onScroll = () => {
       if (window.scrollY > 8 || !window.location.hash) return;
       const { pathname, search } = window.location;
-      window.history.replaceState(null, '', `${pathname}${search}`);
+      window.history.replaceState(window.history.state, '', `${pathname}${search}`);
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+  }, [enabled]);
 
-  return active;
+  return active ?? null;
 }
 
 /**
@@ -126,10 +128,11 @@ function useSectionSpy(enabled: boolean): string | null {
  * Dialog is in no eager path today and the landing is the one eager route -
  * importing it here would grow the entry chunk for every visitor.
  */
-export function LandingNav() {
-  const { pathname } = useLocation();
+export function LandingNav({ sectionsVisible = true }: { sectionsVisible?: boolean } = {}) {
+  const { pathname, hash, key } = useLocation();
+  const links = PUBLIC_NAV.filter(link => sectionsVisible || !link.anchorOnHome);
   const onHome = pathname === '/';
-  const active = useSectionSpy(onHome);
+  const active = useSectionSpy(onHome && sectionsVisible);
   const onJump = useSectionJump();
   const { isAuthenticated } = useAuth();
   const [open, setOpen] = useState(false);
@@ -138,7 +141,17 @@ export function LandingNav() {
   // an outside press. Not a modal: it is a non-modal disclosure rendered
   // immediately after its trigger, so tab order is already correct and a focus
   // trap would be wrong.
-  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => setOpen(false), [key]);
+  // Router links from the footer, mobile menu and other public pages must
+  // reach the same section as the desktop anchors, including on first mount.
+  useEffect(() => {
+    if (!onHome || !sectionsVisible || !SECTION_LINKS.some(link => link.href === hash)) return;
+    const target = document.getElementById(hash.slice(1));
+    if (!target) return;
+    target.scrollIntoView({ block: 'start' });
+    target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+  }, [onHome, sectionsVisible, hash, key]);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -189,7 +202,7 @@ export function LandingNav() {
           : 'border-transparent',
       )}
     >
-      <div className="mx-auto flex h-16 w-full max-w-[77.5rem] items-center justify-between gap-4 px-5 sm:px-8 lg:px-10">
+      <div className="mx-auto flex h-16 w-full max-w-[77.5rem] items-center justify-between gap-1 px-3 sm:gap-4 sm:px-8 lg:px-10">
         <div className="flex items-center gap-8">
           <Link
             to="/"
@@ -208,7 +221,7 @@ export function LandingNav() {
           {/* `lg`, not `md`: at tablet widths four links plus Sign in plus
               the CTA wrap, so a tablet takes the disclosure. */}
           <nav aria-label="Primary" className="hidden items-center lg:flex">
-            {PUBLIC_NAV.map((link) => {
+            {links.map((link) => {
               const asAnchor = onHome && link.anchorOnHome;
               // On `/`, highlight from the scroll-spy for every IA link. Pricing
               // and the FAQ are real routes (so the click still navigates) but
@@ -244,8 +257,9 @@ export function LandingNav() {
 
         <div className="flex items-center gap-1.5">
           {isAuthenticated ? (
-            <Link to="/app/home" className="focus-ring-visible pub-btn pub-btn-primary pub-btn-sm">
-              Open my workspace
+            <Link to="/app/home" aria-label="Open my workspace" className="focus-ring-visible pub-btn pub-btn-primary pub-btn-sm">
+              <span className="sm:hidden">Workspace</span>
+              <span className="hidden sm:inline">Open my workspace</span>
             </Link>
           ) : (
             <>
@@ -290,9 +304,9 @@ export function LandingNav() {
       {open && (
         <div
           id="public-nav-menu"
-          className="mx-auto w-full max-w-[77.5rem] border-t border-border px-3 pb-4 pt-2 sm:px-6 lg:hidden"
+          className="mx-auto max-h-[calc(100dvh-4rem)] w-full max-w-[77.5rem] overflow-y-auto border-t border-border px-3 pb-4 pt-2 sm:px-6 lg:hidden"
         >
-          {PUBLIC_NAV.map((link) => {
+          {links.map((link) => {
             const isActive = onHome ? active === link.href.slice(1) : pathname === link.route;
             return (
               <Link

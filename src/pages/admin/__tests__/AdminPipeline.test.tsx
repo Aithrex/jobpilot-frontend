@@ -84,3 +84,34 @@ it('allows server search beyond the first page without replacing the overview', 
   await waitFor(() => expect(api.getAdminUsers).toHaveBeenCalledWith('two@example'));
   expect(await screen.findByText('two@example.com')).toBeInTheDocument();
 });
+
+it('shows sign-ins independent of registrations and loads tracker accounts on demand', async () => {
+  api.getAdminStats.mockResolvedValue({ data: {
+    ...stats,
+    sign_ins: {
+      measured_at: new Date().toISOString(),
+      accounts: { '24h': 17, '7d': 42, '30d': 65 },
+      latest: [{ email: first.email, name: 'Alex', last_login: new Date().toISOString() }],
+    },
+  } });
+  render(<AdminPortal />);
+  const panel = within(await screen.findByRole('region', { name: 'Account activity' }));
+  await waitFor(() => expect(panel.getByText('17')).toBeVisible());
+  expect(panel.getByText('42')).toBeVisible();
+  expect(panel.getByText('65')).toBeVisible();
+  expect(panel.getByRole('button', { name: /Alex/ })).toHaveTextContent('Signed in');
+  expect(panel.queryByText(/Online/)).toBeNull();
+  expect(api.getAdminUsers).not.toHaveBeenCalled();
+  fireEvent.click(panel.getByRole('button', { name: 'Tracker' }));
+  expect(await panel.findByText(/Latest update per account/)).toBeVisible();
+  expect(api.getAdminUsers).toHaveBeenCalledTimes(1);
+  fireEvent.click(panel.getByRole('button', { name: 'Sign-ins' }));
+  fireEvent.click(panel.getByRole('button', { name: /Alex/ }));
+  await waitFor(() => expect(api.getAdminUserDetail).toHaveBeenCalledWith(first.email));
+});
+
+it('does not present an absent sign-in summary as zero usage', async () => {
+  render(<AdminPortal />);
+  await waitFor(() => expect(screen.getByText(/Sign-in data unavailable/)).toBeVisible());
+  expect(screen.queryByText('No recorded sign-ins yet.')).toBeNull();
+});
