@@ -101,6 +101,13 @@ export function JobFeedSheet() {
         side="right"
         overlayClassName="bg-black/40"
         id="job-feed-sheet"
+        onCloseAutoFocus={(event) => {
+          const trigger = document.getElementById('job-feed-trigger');
+          if (trigger) {
+            event.preventDefault();
+            trigger.focus({ preventScroll: true });
+          }
+        }}
         solid
         className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-md sm:rounded-l-2xl"
       >
