@@ -7,14 +7,14 @@ import { CombinedJobsPanel } from '@/components/job-search/CombinedJobsPanel';
 import { useJobSearch } from '@/hooks/useJobSearch';
 import type { WorkdayJob } from '@/types/jobs';
 
-const state = vi.hoisted(() => ({ jobs: [] as WorkdayJob[], loading: false, scanned: 'Backend Engineer' }));
+const state = vi.hoisted(() => ({ jobs: [] as WorkdayJob[], loading: false, refreshing: false, preview: false, scanned: 'Backend Engineer' }));
 vi.mock('@/hooks/useJobTitles', () => ({ useJobTitles: () => ({
   experienceView: null, reviewTitles: [], resolveReview: vi.fn(),
   resumeSync: null, undoResumeSync: vi.fn(), syncRevision: 0,
 }) }));
 vi.mock('@/hooks/useCombinedJobs', () => ({
   loadCombinedPrefs: () => ({}), saveCombinedPrefs: vi.fn(),
-  useCombinedJobs: () => ({ jobs: state.jobs, ready: true, loading: state.loading, hasResult: true,
+  useCombinedJobs: () => ({ jobs: state.jobs, ready: true, loading: state.loading, preview: state.preview, refreshing: state.refreshing, hasResult: true,
     lastScanTitles: [state.scanned], titles: ['Data Analyst'],
     canSearch: true, resumeSkillCount: 5, progress: { done: 3, total: 3 },
     states: { workday: {}, careers: {}, mncs: {} }, run: vi.fn(), builtAt: 1 }),
@@ -53,6 +53,8 @@ function mount() {
 
 beforeEach(() => {
   state.loading = false;
+  state.preview = false;
+  state.refreshing = false;
   state.scanned = 'Backend Engineer';
   localStorage.clear();
   sessionStorage.clear();
@@ -105,6 +107,28 @@ test('changing the place takes the reader to the first matching page', async () 
   act(() => feed.setPage(2));
   act(() => feed.setCity('Austin'));
   expect(feed.page).toBe(1);
+});
+
+test('a stale board with weekly jobs is readable during its background refresh', async () => {
+  state.jobs = rows(2, 3, 'cached');
+  state.refreshing = true;
+  mount();
+  await waitFor(() => expect(screen.getAllByTestId('job-card')).toHaveLength(2));
+  expect(feed.recency).toBe('7d');
+});
+
+test('provisional matches appear before all scans settle and respect a chosen date', async () => {
+  state.jobs = rows(2, 2, 'preview');
+  state.loading = state.preview = true;
+  mount();
+  await waitFor(() => expect(screen.getAllByTestId('job-card')).toHaveLength(2));
+  expect(feed.recency).toBe('7d');
+  act(() => feed.setRecency('today'));
+  expect(screen.queryByTestId('job-card')).not.toBeInTheDocument();
+  state.loading = state.preview = false;
+  act(() => feed.setSearch('Role'));
+  expect(feed.recency).toBe('today');
+  expect(feed.visibleJobs).toEqual([]);
 });
 
 test('a partial scan waits and an explicit date wins while loading', async () => {

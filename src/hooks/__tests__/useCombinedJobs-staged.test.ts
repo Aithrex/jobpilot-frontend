@@ -69,6 +69,67 @@ describe('a background refresh', () => {
     expect(result.current.states.workday.error).toBeTruthy();
   });
 
+  it('uses the new titles for a forced preview, never mixing with the previous board', async () => {
+    const { result, rerender } = await opened();
+    seed.titles = ['Digital Designer'];
+    rerender();
+    api.getBoardSnapshot.mockResolvedValueOnce({ data: {
+      available: true, fresh: false, preview: true, sources: { careers: tab('digital') },
+    } });
+    api.searchCareerPagesJobs.mockResolvedValueOnce({ error: 'down' });
+    api.searchWorkdayJobs.mockResolvedValueOnce({ data: tab('design') });
+    api.searchMncJobs.mockResolvedValueOnce({ data: tab() });
+    await act(async () => { await result.current.run(true, {}, 'manual'); });
+    expect(api.getBoardSnapshot).toHaveBeenLastCalledWith(expect.objectContaining({
+      titles: ['Digital Designer'], include_preview: true,
+    }));
+    expect(api.searchMncJobs.mock.calls[0][0].force_refresh).toBe(true);
+    expect(ids(result.current.jobs)).toEqual(['design', 'digital']);
+    expect(result.current.pendingNewCount).toBe(0);
+  });
+
+  it('previews the latest queued edit once and ignores late answers from the earlier queries', async () => {
+    const { result, rerender } = await opened();
+    let finishFirst!: (value: { data: ReturnType<typeof tab> }) => void;
+    api.searchWorkdayJobs.mockImplementationOnce(() => new Promise(resolve => { finishFirst = resolve; }));
+    api.searchCareerPagesJobs.mockResolvedValue({ data: tab() });
+    api.searchMncJobs.mockResolvedValue({ data: tab() });
+    let first!: ReturnType<typeof result.current.run>;
+    await act(async () => { first = result.current.run(true, {}, 'manual'); });
+    let finishOldPreview!: (value: ReturnType<typeof board>) => void;
+    api.getBoardSnapshot.mockImplementationOnce(() => new Promise(resolve => { finishOldPreview = resolve; }));
+    seed.titles = ['Analyst'];
+    rerender();
+    act(() => result.current.prepareSearch({}));
+    expect(result.current.jobs).toEqual([]);
+    expect(result.current.lastScanTitles).toEqual(['Analyst']);
+    seed.titles = ['Designer'];
+    rerender();
+    api.getBoardSnapshot.mockResolvedValueOnce({ data: {
+      available: true, fresh: false, preview: true, sources: { workday: tab('designer') },
+    } });
+    await act(async () => {
+      result.current.prepareSearch({});
+      result.current.prepareSearch({});
+    });
+    expect(ids(result.current.jobs)).toEqual(['designer']);
+    expect(result.current.lastScanTitles).toEqual(['Designer']);
+    expect(api.searchWorkdayJobs).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      finishOldPreview(board(['analyst']));
+      api.searchWorkdayJobs.mock.calls[0][1](tab('oldPartial'));
+      finishFirst({ data: tab('old') });
+      await first;
+    });
+    expect(ids(result.current.jobs)).toEqual(['designer']);
+    api.searchWorkdayJobs.mockResolvedValueOnce({ data: tab('new') });
+    await act(async () => { await result.current.run(true, {}, 'manual'); });
+    expect(api.getBoardSnapshot).toHaveBeenCalledTimes(3);
+    expect(api.searchWorkdayJobs).toHaveBeenCalledTimes(2);
+    expect(api.searchWorkdayJobs.mock.calls[1][0].titles).toEqual(['Designer']);
+    expect(ids(result.current.jobs)).toEqual(['new']);
+  });
+
   it('settles failed and malformed responses and still shows successful sources', async () => {
     const { result } = renderHook(() => useCombinedJobs(true));
     api.searchWorkdayJobs.mockRejectedValueOnce(new Error('offline'));

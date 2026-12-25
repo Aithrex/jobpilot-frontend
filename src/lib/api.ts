@@ -4364,7 +4364,7 @@ class ApiService {
    * caller simply scans.
    */
   async getBoardSnapshot(
-    params: import('../types/jobs').WorkdayJobsParams,
+    params: import('../types/jobs').WorkdayJobsParams & { include_preview?: boolean },
   ): Promise<ApiResponse<import('../types/jobs').BoardSnapshot>> {
     return this.request<import('../types/jobs').BoardSnapshot>(
       '/jobs/board/snapshot',

@@ -679,6 +679,8 @@ export interface WorkdayJobsParams {
  *  ahead of time for exactly this request. */
 export interface BoardSnapshot {
   available: boolean;
+  /** A scored first page on a cache miss. All sources still need a full scan. */
+  preview?: boolean;
   /** All three tabs present, recent, and built on the viewer's current day:
    *  show it and do not scan. */
   fresh: boolean;

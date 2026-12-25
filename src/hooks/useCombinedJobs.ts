@@ -106,6 +106,20 @@ function sameTitles(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((t, i) => t.trim().toLowerCase() === b[i].trim().toLowerCase());
 }
 
+type ScanOptions = { location?: string; remoteOnly?: boolean; usOnly?: boolean };
+type SnapshotKind = 'fresh' | 'shown' | 'preview' | 'none';
+type SnapshotJobs = Partial<Record<SourceKey, WorkdayJob[]>>;
+
+function boardParams(titles: string[], opts?: ScanOptions): WorkdayJobsParams {
+  return {
+    titles,
+    location: opts?.location ?? '',
+    remote_only: opts?.remoteOnly ?? false,
+    us_only: opts?.usOnly ?? true,
+    board: 'for_you',
+  };
+}
+
 export interface CombinedJobsController {
   /** Deduped, ranked merge of all three catalogs (updates live while scanning). */
   jobs: WorkdayJob[];
@@ -122,6 +136,8 @@ export interface CombinedJobsController {
   resumeSkillCount: number | null;
   /** Whether any scan has completed at least once. */
   hasResult: boolean;
+  /** Initial matches are available while the complete search is in progress. */
+  preview: boolean;
   /** Role titles currently driving all three scans (user-editable). Shared
    *  with the Career-portal panels via the `useJobTitles` store. */
   titles: string[];
@@ -160,9 +176,11 @@ export interface CombinedJobsController {
    */
   run: (
     force: boolean,
-    opts?: { location?: string; remoteOnly?: boolean; usOnly?: boolean },
+    opts?: ScanOptions,
     reason?: SyncReason,
   ) => Promise<SyncOutcome>;
+  /** Read the next search while an earlier full scan finishes. */
+  prepareSearch: (opts?: ScanOptions) => void;
   /**
    * A background refresh found roles that are not on screen. They wait here
    * instead of reshuffling the list under the reader; `applyPending` shows
@@ -189,6 +207,7 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
   const [lastScanTitles, setLastScanTitles] = useState<string[] | null>(null);
   const [resumeSkillCount, setResumeSkillCount] = useState<number | null>(null);
   const [hasResult, setHasResult] = useState(false);
+  const [preview, setPreview] = useState(false);
   const [builtAt, setBuiltAt] = useState<number | null>(null);
   const [seenThrough, setSeenThrough] = useState<string | null>(null);
 
@@ -221,6 +240,12 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
   const [searching, setSearching] = useState(false);
   const runningRef = useRef(false);
   const scannedRef = useRef<string[] | null>(null);
+  const requestId = useRef(0);
+  const queuedRef = useRef<{
+    key: string;
+    got: SnapshotJobs;
+    read: Promise<SnapshotKind>;
+  } | null>(null);
   const [arrivedIds, setArrivedIds] = useState<ReadonlySet<string>>(() => new Set());
 
   /** Render one finished tab - from a scan or from the stored board. */
@@ -249,17 +274,25 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
   }, []);
 
   const runOne = useCallback(
-    async (key: SourceKey, fn: typeof apiService.searchWorkdayJobs, params: WorkdayJobsParams) => {
+    async (
+      key: SourceKey,
+      fn: typeof apiService.searchWorkdayJobs,
+      params: WorkdayJobsParams,
+      keepPreview: boolean,
+      isCurrent: () => boolean,
+    ) => {
       // A staged (background) refresh is quiet: the list and its status line
       // stay as they are while it runs.
       const quiet = stagingRef.current;
       if (!quiet) setStates((s) => ({ ...s, [key]: { ...EMPTY_STATE, loading: true } }));
       const onPartial = (partial: WorkdayJobsResult) => {
-        // A staged refresh never streams into the list on screen.
-        if (partial?.jobs?.length && !stagingRef.current) {
+        if (!isCurrent()) return;
+        // An incomplete scan may lack scores or disappear on failure. Keep
+        // that source's preview until its final, scored answer arrives.
+        if (partial?.jobs?.length && !keepPreview && !quiet) {
           setSources((s) => ({ ...s, [key]: partial.jobs }));
         }
-        if (partial?.policy && !quiet) setPolicies((p) => ({ ...p, [key]: partial.policy ?? null }));
+        if (partial?.policy && !keepPreview && !quiet) setPolicies((p) => ({ ...p, [key]: partial.policy ?? null }));
         if (quiet) return;
         setStates((s) => ({
           ...s,
@@ -277,6 +310,7 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
       } catch {
         resp = undefined;
       }
+      if (!isCurrent()) return false;
       if (resp?.error || !Array.isArray(resp?.data?.jobs) || resp.data.ok === false) {
         if (quiet) return false;
         setStates((s) => ({
@@ -294,16 +328,23 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
   /**
    * Show the board the server already built for these params. Returns
    * 'fresh' (it is the answer), 'shown' (rendered, but a scan should follow)
-   * or 'none'. Never throws: a failed read is just "nothing stored".
+   * 'preview' (stream the full results over it), or 'none'. A failed read
+   * is just "nothing stored".
    */
   const loadSnapshot = useCallback(
     async (
       params: WorkdayJobsParams,
-      got: Partial<Record<SourceKey, WorkdayJob[]>> = {},
-    ): Promise<'fresh' | 'shown' | 'none'> => {
+      got: SnapshotJobs,
+      mode: 'opening' | 'background' | 'forced',
+      isCurrent: () => boolean,
+    ): Promise<SnapshotKind> => {
+      const allowPreview = mode !== 'background';
       let snap: BoardSnapshot | undefined;
       try {
-        snap = (await apiService.getBoardSnapshot(params)).data;
+        snap = (await apiService.getBoardSnapshot(
+          allowPreview ? { ...params, include_preview: true } : params,
+        )).data;
+        if (!isCurrent() || (snap?.preview && !allowPreview)) return 'none';
       } catch {
         return 'none';
       }
@@ -315,13 +356,17 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
       let shown = false;
       for (const key of ['workday', 'careers', 'mncs'] as SourceKey[]) {
         const data = snap.sources?.[key];
-        if (data && Array.isArray(data.jobs)) {
+        if (data && data.ok !== false && Array.isArray(data.jobs) && (!snap.preview || data.jobs.length)) {
           applyResult(key, data);
           got[key] = data.jobs;
           shown = true;
         }
       }
       if (!shown) return 'none';
+      if (snap.preview || mode === 'forced') {
+        setPreview(true);
+        return 'preview';
+      }
       const built = snap.built_at ? Date.parse(snap.built_at) : NaN;
       if (stagingRef.current) stagedBuiltRef.current = Number.isFinite(built) ? built : null;
       else setBuiltAt(Number.isFinite(built) ? built : null);
@@ -330,10 +375,46 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
     [applyResult],
   );
 
+  const resetBoard = useCallback(() => {
+    sourcesRef.current = INIT_SOURCES;
+    setSources(INIT_SOURCES);
+    setPolicies(INIT_POLICIES);
+    setStates(INIT_STATES);
+    setBuiltAt(null);
+    setHasResult(false);
+    setResumeSkillCount(null);
+    setArrivedIds(new Set());
+    setPreview(false);
+    setPendingNewIds([]);
+    stagingRef.current = false;
+    stagedRef.current = null;
+  }, []);
+
+  // Full scans are serialized because the server persists one board per
+  // account. The small snapshot read can start as soon as Search is pressed.
+  // Publish only the latest edit and reuse its promise when the queue drains.
+  const prepareSearch = useCallback((opts?: ScanOptions) => {
+    const next = titlesRef.current;
+    if (!runningRef.current || !next.length) return;
+    if (!queuedRef.current && scannedRef.current && sameTitles(next, scannedRef.current)) return;
+    const params = boardParams(next, opts);
+    const owner = currentAccountKey();
+    const key = JSON.stringify([owner, params]);
+    if (key === queuedRef.current?.key) return;
+    const id = ++requestId.current;
+    const isCurrent = () => id === requestId.current && owner === currentAccountKey();
+    resetBoard();
+    setSearching(true);
+    setRefreshing(false);
+    setLastScanTitles(next);
+    const got: SnapshotJobs = {};
+    queuedRef.current = { key, got, read: loadSnapshot(params, got, 'forced', isCurrent) };
+  }, [loadSnapshot, resetBoard]);
+
   const run = useCallback(
     async (
       force: boolean,
-      opts?: { location?: string; remoteOnly?: boolean; usOnly?: boolean },
+      opts?: ScanOptions,
       reason?: SyncReason,
     ) => {
       // Snapshot the ref the moment the scan starts so all three sources search
@@ -341,36 +422,23 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
       const titlesSnapshot = titlesRef.current;
       if (titlesSnapshot.length === 0 || runningRef.current) return 'skipped' as const;
       runningRef.current = true;
-      const changed = !!scannedRef.current && !sameTitles(titlesSnapshot, scannedRef.current);
+      const params = boardParams(titlesSnapshot, opts);
+      const owner = currentAccountKey();
+      const queued = queuedRef.current;
+      queuedRef.current = null;
+      const prepared = queued?.key === JSON.stringify([owner, params]) ? queued : null;
+      const id = prepared ? requestId.current : ++requestId.current;
+      const isCurrent = () => id === requestId.current && owner === currentAccountKey();
+      const changed = !!queued || (!!scannedRef.current && !sameTitles(titlesSnapshot, scannedRef.current));
       scannedRef.current = titlesSnapshot;
-      if (changed) {
-        // Every source, even a failed one, must belong to this search.
-        sourcesRef.current = INIT_SOURCES;
-        setSources(INIT_SOURCES);
-        setPolicies(INIT_POLICIES);
-        setStates(INIT_STATES);
-        setBuiltAt(null);
-        setHasResult(false);
-        setResumeSkillCount(null);
-        setArrivedIds(new Set());
-      }
+      if (changed && !prepared) resetBoard();
       setLastScanTitles(titlesSnapshot);
-      const params: WorkdayJobsParams = {
-        titles: titlesSnapshot,
-        location: opts?.location ?? '',
-        remote_only: opts?.remoteOnly ?? false,
-        // US-only is the default posture: the backend drops ambiguous/foreign
-        // rows unless the user explicitly opts out. Sent on every scan.
-        us_only: opts?.usOnly ?? true,
-        // Marks these as the For-you board's scans: the server stores the
-        // result as this user's board and keeps it warm every 30 minutes.
-        board: 'for_you',
-      };
-      // Opening the board, the 30-minute tick and the day rollover read the
-      // stored board first; only "Sync now" (manual + force) skips it. A
-      // fresh board needs no scan at all - which is the whole point: opening
-      // Jobs is a read, not three scans.
-      //
+      // Opening or changing the search can return a scored preview on a
+      // cache miss. Do not request one when the reader already has results.
+      // An explicit sync always runs a complete scan, even on a cache hit.
+      const bypass = force && reason === 'manual';
+      const mode = bypass ? 'forced' : changed || !hasResultRef.current ? 'opening' : 'background';
+
       // The 30-minute tick is STAGED once something is on screen: what it
       // brings is compared with what the reader is looking at, and only roles
       // they have not seen are offered ("5 new roles"), never reshuffled in.
@@ -384,11 +452,11 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
       stagedBuiltRef.current = null;
       let outcome: SyncOutcome = 'ok';
       try {
-        let snapshot: 'fresh' | 'shown' | 'none' = 'none';
-        const got: Partial<Record<SourceKey, WorkdayJob[]>> = {};
-        if (reason !== 'manual' || !force) {
-          snapshot = await loadSnapshot(params, got);
-        }
+        const got = prepared?.got ?? {};
+        const snapshot = bypass && !changed && hasResultRef.current
+          ? 'none'
+          : await (prepared?.read ?? loadSnapshot(params, got, mode, isCurrent));
+        if (!isCurrent()) return 'skipped';
         if (snapshot === 'shown' && !staged) {
           // A stored board is on screen but due for an update (owner,
           // 2026-11-16: a reload must not "scan again"). It stays as it is
@@ -399,14 +467,17 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
           stagedRef.current = { ...sourcesRef.current, ...got };
           setRefreshing(true);
         }
-        if (snapshot !== 'fresh') {
-          // Only "Sync now" skips the server's caches.
-          const bypass = force && reason === 'manual';
+        if (bypass || snapshot !== 'fresh') {
+          const scan = (key: SourceKey, fn: typeof apiService.searchWorkdayJobs) => {
+            const keepPreview = snapshot === 'preview' && !!got[key];
+            return runOne(key, fn.bind(apiService), { ...params, force_refresh: bypass }, keepPreview, isCurrent);
+          };
           const results = await Promise.all([
-            runOne('workday', apiService.searchWorkdayJobs.bind(apiService), { ...params, force_refresh: bypass }),
-            runOne('careers', apiService.searchCareerPagesJobs.bind(apiService), { ...params, force_refresh: bypass }),
-            runOne('mncs', apiService.searchMncJobs.bind(apiService), { ...params, force_refresh: bypass }),
+            scan('workday', apiService.searchWorkdayJobs),
+            scan('careers', apiService.searchCareerPagesJobs),
+            scan('mncs', apiService.searchMncJobs),
           ]);
+          if (!isCurrent()) return 'skipped';
           // Keeping a stale snapshot on screen must not reset its age.
           if (results.every((ok) => !ok)) outcome = 'error';
           else if (staged) stagedBuiltRef.current = Date.now();
@@ -416,6 +487,14 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
         runningRef.current = false;
         stagingRef.current = false;
         setSearching(false);
+        if (isCurrent()) setPreview(false);
+        else if (owner !== currentAccountKey()) {
+          queuedRef.current = null;
+          scannedRef.current = null;
+          setLastScanTitles(null);
+          setSeenThrough(null);
+          resetBoard();
+        }
         setRefreshing(false);
       }
       if (staged && stagedRef.current && outcome !== 'error') {
@@ -452,7 +531,7 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
       }
       return outcome;
     },
-    [runOne, loadSnapshot],
+    [runOne, loadSnapshot, resetBoard],
   );
 
   const applyPending = useCallback(() => {
@@ -501,6 +580,7 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
     ready,
     resumeSkillCount,
     hasResult,
+    preview,
     titles,
     setTitles,
     resumeTitles,
@@ -513,6 +593,7 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
     builtAt,
     seenThrough,
     run,
+    prepareSearch,
     pendingNewCount: pendingNewIds.length,
     applyPending,
     arrivedIds,
