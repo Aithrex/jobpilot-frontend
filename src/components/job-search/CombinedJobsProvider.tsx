@@ -381,8 +381,8 @@ export function CombinedJobsProvider({ children }: { children: React.ReactNode }
     }
     return { ids, urls };
   }, [savedJobs]);
-  const getJobStatus = useCallback((jobId: string, applyLink?: string) =>
-    statusIndex.ids.get(jobId) || statusIndex.urls.get(applyUrlKey(applyLink)) || null,
+  const getJobStatus = useCallback((jobId: string, applyLink?: string, urlKey?: string) =>
+    statusIndex.ids.get(jobId) || statusIndex.urls.get(urlKey ?? applyUrlKey(applyLink)) || null,
   [statusIndex]);
   const [descriptions, setDescriptions] = useState(new Map<string, DescriptionLevel>());
   const rememberLevel = useCallback((id: string, url: string, level: DescriptionLevel) => {

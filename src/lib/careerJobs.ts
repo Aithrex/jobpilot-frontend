@@ -293,6 +293,24 @@ export function applyUrlKey(url: string | null | undefined): string {
   return `${u.hostname.toLowerCase().replace(/^www\./, '')}${path}${query}${fragment}`;
 }
 
+type ApplicationCard = { apply_link?: string | null };
+// The same card passes through merge, visibility, reposts and ranking. Keep
+// only its latest URL key. Discarding the card also releases the entry.
+const applicationKeys = new WeakMap<ApplicationCard, { link: string; key: string }>();
+
+export function cardApplyUrlKey(job: ApplicationCard): string {
+  const link = job.apply_link;
+  if (!link) {
+    applicationKeys.delete(job);
+    return '';
+  }
+  const cached = applicationKeys.get(job);
+  if (cached?.link === link) return cached.key;
+  const key = applyUrlKey(link);
+  applicationKeys.set(job, { link, key });
+  return key;
+}
+
 export function isAppliedPipelineStatus(status: string | null | undefined): boolean {
   if (!status) return false;
   return APPLIED_PIPELINE_STATUSES.has(String(status).toLowerCase());
@@ -531,7 +549,7 @@ export function mergeJobs(...lists: WorkdayJob[][]): WorkdayJob[] {
   for (const list of lists) {
     for (const j of list) {
       const composite = `${j.canonical_employer_id || norm(j.company)}::${norm(jobTitleOf(j))}::${norm(j.location)}`;
-      const link = applyUrlKey(j.apply_link);
+      const link = cardApplyUrlKey(j);
       const key = link && composite !== '::::' ? `${composite}::${link}` : j.job_id;
       const existing = map.get(key);
       if (!existing || isBetter(j, existing)) map.set(key, j);

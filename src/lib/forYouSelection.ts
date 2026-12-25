@@ -1,7 +1,7 @@
 import { inPlace, type PlaceSelection } from '@/lib/places';
 import type { CompanyType, WorkdayJob, WorkdayRecency } from '@/types/jobs';
 import {
-  applyUrlKey,
+  cardApplyUrlKey,
   inRecencyWindow,
   jobTitleOf,
   isAppliedPipelineStatus,
@@ -128,7 +128,7 @@ export interface ForYouFilters {
   showApplied: boolean;
   sortBy: BoardSort;
   hiddenJobIds: Set<string>;
-  getJobStatus: (jobId: string, applyLink?: string) => string | null;
+  getJobStatus: (jobId: string, applyLink?: string, urlKey?: string) => string | null;
   /** Show weak and unlikely matches too. Default (false/absent): folded away,
    *  except the cards `foldedWeakerMatches` always keeps. */
   showWeaker?: boolean;
@@ -248,7 +248,7 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
     return words.every(word => text.includes(word));
   };
   const isApplied = (job: WorkdayJob) =>
-    isAppliedPipelineStatus(getJobStatus(job.job_id, job.apply_link));
+    isAppliedPipelineStatus(getJobStatus(job.job_id, job.apply_link, cardApplyUrlKey(job)));
   const isNew = (job: WorkdayJob) => isNewSince(job, seenThrough);
   // Every filter but the company one, so the company checklist can count
   // what choosing a company would show.
@@ -293,7 +293,7 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
       if (!job.description_fingerprint || !job.location || job.location === 'Not specified' ||
           !jobTitleOf(job) || job.score_basis === 'title_only') continue;
       const employer = companyKeyOf(job);
-      const link = applyUrlKey(job.apply_link);
+      const link = cardApplyUrlKey(job);
       if (!employer || !link) continue;
       const key = JSON.stringify([employer, link, job.description_fingerprint, jobTitleOf(job), job.location, job.country_code]);
       const other = seen.get(key);
@@ -317,8 +317,8 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
       if (!original || companyKeyOf(original) !== companyKeyOf(job)) return true;
       // Employer, city and title can be identical across separate requisitions.
       // Keep a confirmed match with its own application destination.
-      const link = applyUrlKey(job.apply_link);
-      const other = applyUrlKey(original.apply_link);
+      const link = cardApplyUrlKey(job);
+      const other = cardApplyUrlKey(original);
       if (link && other && link !== other) return true;
       repostCounts.set(parent, (repostCounts.get(parent) ?? 0) + 1);
       return false;
