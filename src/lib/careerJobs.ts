@@ -345,6 +345,8 @@ export type SortJobsOptions = {
   isPassedOver?: (job: WorkdayJob) => boolean;
   /** Best match only. Prefer supported roles inside the current fit band. */
   isPreferred?: (job: WorkdayJob) => boolean;
+  /** A confirmed specialty may precede a broader good match on Best match. */
+  isTargetSpecialty?: (job: WorkdayJob) => boolean;
 };
 
 /** Age for "newest first": a published date, else first sighting; undated
@@ -409,20 +411,22 @@ export function sortJobsByMode(
   }
   const passedOf = opts?.isPassedOver ?? (() => false);
   // Keys are computed once per row: the board sorts up to ~3,000 cards.
-  const keyed = jobs.map((job) => ({
-    job,
-    pin: pin(job),
-    band: fitBandRankOf(job),
-    passed: passedOf(job) ? 1 : 0,
-    preferred: opts?.isPreferred?.(job) ? 1 : 0,
-    age: ageForSort(job),
-    score: job.match_score ?? 0,
-  }));
+  const keyed = jobs.map((job) => {
+    const band = fitBandRankOf(job);
+    const preferred = opts?.isPreferred?.(job) ? 1 : 0;
+    const passed = passedOf(job) ? 1 : 0;
+    // Keep strong matches first. Only a supported possible match can move
+    // into the good group, behind preferred good matches. Never change scores.
+    const group = band === 2 && preferred && !passed && opts?.isTargetSpecialty?.(job) ? 1 : band;
+    return { job, pin: pin(job), band, group, passed, preferred,
+      age: ageForSort(job), score: job.match_score ?? 0 };
+  });
   keyed.sort((a, b) => {
     if (a.pin !== b.pin) return a.pin - b.pin;
-    if (a.band !== b.band) return a.band - b.band;
+    if (a.group !== b.group) return a.group - b.group;
     if (a.passed !== b.passed) return a.passed - b.passed;
     if (a.preferred !== b.preferred) return b.preferred - a.preferred;
+    if (a.band !== b.band) return a.band - b.band;
     if (a.age !== b.age) return a.age < b.age ? -1 : 1;
     return b.score - a.score;
   });
