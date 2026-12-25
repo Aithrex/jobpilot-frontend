@@ -36,18 +36,29 @@ function searchText(value: string): string {
     .replace(/[-–—/]+/g, ' ');
 }
 
-function openingDate(today: WorkdayJob[], week: WorkdayJob[], month: WorkdayJob[], titles: readonly string[]): WorkdayRecency {
+function rolePreference(titles: readonly string[]) {
   const phrases = titles.map(rolePhrase).filter(t => t && !genericRole.test(t));
-  const relevant = (job: WorkdayJob) => {
+  const relevant = (job: WorkdayJob, includeSpecialty = false) => {
     const alignment = job.fit?.role_alignment;
     if (job.score_basis === 'title_only' || job.fit?.eligibility === 'ineligible' ||
         job.fit?.eligibility === 'not_scored' || alignment?.cross_domain || alignment?.tier === 'unrelated') return false;
     const band = fitBandOf(job).key;
     if (band !== 'possible' && band !== 'good' && band !== 'strong') return false;
+    // fit_score uses adjacent_specialty for a shared named specialty in
+    // legacy families (such as HR systems). Other adjacent roles can differ.
+    if (includeSpecialty && (alignment?.tier === 'exact_specialty' ||
+        (alignment?.tier === 'adjacent_specialty' && alignment.source === 'legacy_families'))) return true;
     if (!phrases.length) return alignment?.tier === 'exact_specialty' || alignment?.tier === 'same_family';
     const title = ' ' + rolePhrase(jobTitleOf(job)) + ' ';
     return phrases.some(phrase => title.includes(' ' + phrase + ' '));
   };
+  return {
+    relevant: (job: WorkdayJob) => relevant(job),
+    isPreferred: (job: WorkdayJob) => phrases.length > 0 && !job.related_opportunity && relevant(job, true),
+  };
+}
+
+function openingDate(today: WorkdayJob[], week: WorkdayJob[], month: WorkdayJob[], relevant: (job: WorkdayJob) => boolean): WorkdayRecency {
   if (!today.length) {
     if (week.length) return '7d';
     return month.some(relevant) ? '30d' : 'today';
@@ -186,6 +197,7 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
   const { recency, search, seniorityLevels, minScore, sponsorFilter, showApplied, sortBy,
     hiddenJobIds, getJobStatus, showWeaker = false, seenThrough = null, isPassedOver,
     companies, collapseReposts = false, place, includeUnknown = true } = filters;
+  const { relevant, isPreferred } = rolePreference(filters.preferredTitles ?? []);
   const newOnly = !!filters.newOnly && !!seenThrough;
   const recencyWindow = RECENCY_OPTIONS.find((option) => option.key === recency) ?? RECENCY_OPTIONS[0];
   // Postel: a pasted 'data   analyst' or a stray double space still matches.
@@ -251,7 +263,7 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
         copies.set(job, key);
       }
     }
-    sortJobsByMode([...copies.keys()], sortBy, { isApplied, isPassedOver }).forEach((job, i) => order.set(job, i));
+    sortJobsByMode([...copies.keys()], sortBy, { isApplied, isPassedOver, isPreferred }).forEach((job, i) => order.set(job, i));
   }
   const foldReposts = (rows: WorkdayJob[]) => {
     const repostCounts = new Map<string, number>();
@@ -377,14 +389,14 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
   const companyFacets = [...byCompany.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 
   return {
-    visibleJobs: sortJobsByMode(current.shown, sortBy, { isApplied, isPassedOver }),
+    visibleJobs: sortJobsByMode(current.shown, sortBy, { isApplied, isPassedOver, isPreferred }),
     /** Every company in the window with its type and card count. */
     companyFacets,
     /** Likely reposts folded under their first card (0 when not folding). */
     repostsFolded: current.repostsFolded,
     repostCounts: current.repostCounts,
     recencyCounts,
-    initialRecency: openingDate(today, week, month, filters.preferredTitles ?? []),
+    initialRecency: openingDate(today, week, month, relevant),
     levelCounts,
     attainableCount: seniorityLevels.length && !seniorityLevels.includes('senior')
       ? current.shown.filter(job => job.posted_seniority === 'senior').length : 0,

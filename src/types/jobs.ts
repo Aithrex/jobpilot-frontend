@@ -593,7 +593,7 @@ export interface WorkdayJob extends EmployerPolicyRowFields {
   /** FitScore v2 explanation block, when the row carries one. */
   fit?: import('./guest').GuestFitScore & {
     eligibility?: import('./techFeed').TechFeedEligibility;
-    role_alignment?: Pick<import('./techFeed').TechFeedRoleAlignment, 'tier' | 'cross_domain'> | null;
+    role_alignment?: (Pick<import('./techFeed').TechFeedRoleAlignment, 'tier' | 'cross_domain'> & { source?: string }) | null;
   };
   /** True when the job title covers all core tokens of one of the user's
    *  search titles - drives the ranking boost. */
