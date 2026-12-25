@@ -78,9 +78,14 @@ export async function exercise({
         assert.equal(count('/auth/login'), 1);
         actions.push('Sign in with fixture account and enter Home');
         const setup = page.getByRole('dialog');
+        const background = await setup.evaluate((el) => getComputedStyle(el).backgroundColor);
+        assert.match(background, /^rgb\(/, 'Solid onboarding dialogs must hide the page beneath them');
         await setup.getByRole('button', { name: /begin/i }).click();
         await setup.getByRole('button', { name: /Skip for now, I/ }).click();
         await setup.getByRole('button', { name: 'Skip for now', exact: true }).click();
+        // The outgoing step keeps its own Skip button until its exit animation finishes.
+        await setup.getByRole('button', { name: 'Finish', exact: true }).waitFor();
+        await capture('onboarding-profile');
         await setup.getByRole('button', { name: 'Skip for now', exact: true }).click();
         await setup.waitFor({ state: 'hidden' });
         await button('Continue workspace setup').click();

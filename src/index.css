@@ -2765,3 +2765,10 @@ class names that bypass the component-layer `.bg-*` rules above. */
     scale: none;
   }
 }
+
+/* Keep the dialog's solid option opaque even when a browser disables backdrop blur. */
+[role='dialog'].dialog-solid {
+  background-color: hsl(var(--card)) !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
