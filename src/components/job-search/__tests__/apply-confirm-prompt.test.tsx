@@ -357,7 +357,7 @@ describe('JobCard apply confirmation', () => {
 test('shows the posted senior band, attainable minimum, and eligibility check', () => {
   render(<JobCard job={{ ...JOB, seniority: 'mid', posted_seniority: 'senior', experience_minimum: 3,
     fit: { hard_constraints: [{ type: 'citizenship', status: 'unknown', detail: 'Check US citizenship.' }] } }}
-    saved={false} onSave={() => {}} onUnsave={() => {}} onQuickApply={() => {}} />);
+    saved={false} jobStatus={null} onSave={() => {}} onUnsave={() => {}} onQuickApply={() => {}} />);
   expect(screen.getByTestId('job-level')).toHaveTextContent('Senior · 3+ years');
   expect(screen.getByText('Check US citizenship.')).toBeInTheDocument();
 });

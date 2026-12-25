@@ -35,7 +35,7 @@ const ctx = {
   jobs: [] as WorkdayJob[],
   seniorityLevels: [] as SeniorityLevel[],
   experienceView: null as ExperienceView | null,
-  sortBy: 'score' as 'score' | 'newest',
+  sortBy: 'score' as const,
   recency: 'today' as const,
   search: '',
   minScore: 0,
