@@ -200,6 +200,20 @@ describe('initial date based on visible resume and role matches', () => {
     expect(order('highest')).toEqual(['broad', 'preview', 'target', 'specialty']);
   });
 
+  test('power and controls specialties do not promote fire protection or software jobs', () => {
+    const job = (title: string, days_ago: number) => row(title, { title, days_ago, match_score: 62,
+      fit: { ...fit, role_alignment: { tier: 'same_family' } } });
+    const jobs = [job('Fire Protection Engineer, EHS', 0), job('Power BI Engineer', 0),
+      job('Power Station Design Engineer', 3), job('I&C Hardware Engineer - New Grad', 2),
+      job('Electric Distribution Engineer, Associate', 4), job('Power Generation Software Engineer', 1)];
+    const order = (preferredTitles: string[]) => selectForYouJobs(jobs, filters({ recency: '7d', preferredTitles }))
+      .visibleJobs.map(j => j.title);
+    expect(order(['Power Systems Engineer', 'Protection Engineer', 'Controls Engineer']).slice(0, 3))
+      .toEqual(['I&C Hardware Engineer - New Grad', 'Power Station Design Engineer', 'Electric Distribution Engineer, Associate']);
+    expect(order(['Fire Protection Engineer'])[0]).toBe('Fire Protection Engineer, EHS');
+    expect(order(['Software Engineer'])[0]).toBe('Power Generation Software Engineer');
+  });
+
   test('preserves a confirmed nontechnical specialty inside the occupation', () => {
     const jobs = [
       row('broad', { title: 'Recruiter', match_score: 76, fit: { ...fit, role_alignment: { tier: 'same_family' } } }),
