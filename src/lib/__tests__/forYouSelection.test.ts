@@ -185,6 +185,14 @@ describe('initial date based on visible resume and role matches', () => {
   const decide = (jobs: WorkdayJob[], over: Partial<ForYouFilters> = {}) =>
     selectForYouJobs(jobs, filters({ preferredTitles: ['Senior Software Engineer'], ...over })).initialRecency;
 
+  test('opens the month for a supported match when the week is empty', () => {
+    const older = { ...recent, days_ago: 12 };
+    expect(decide([older])).toBe('30d');
+    expect(decide([older], { hiddenJobIds: new Set(['recent']) })).toBe('today');
+    expect(decide([{ ...older, title: 'Project Manager' }])).toBe('today');
+    expect(decide([recent, { ...older, job_id: 'old' }])).toBe('7d');
+  });
+
   test('a possible or better preferred role today keeps Today', () => {
     expect(decide([row('today', { fit, match_score: 50 }), recent])).toBe('today');
   });

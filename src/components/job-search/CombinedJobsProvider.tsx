@@ -126,9 +126,9 @@ const sortKey = () => 'aspirely.board.sort.v1.' + currentAccountKey();
 function readSort(): SortBy {
   try {
     const stored = window.localStorage.getItem(sortKey());
-    if (stored === 'score' || stored === 'highest') return stored;
+    if (stored === 'score' || stored === 'highest' || stored === 'posted') return stored;
   } catch { /* Storage is optional. */ }
-  return 'posted';
+  return 'score';
 }
 
 interface CombinedJobsContextValue extends CombinedJobsController, ReturnType<typeof selectForYouJobs> {
