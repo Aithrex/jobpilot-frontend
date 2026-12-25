@@ -484,7 +484,7 @@ test.each([
   for (const other of [
     { ...second, canonical_employer_id: 'emp_111111111111' },
     { ...second, company: 'Another employer' }, { ...second, title: 'Software Engineer II' },
-    { ...second, apply_link: link.replaceAll('1234567', '1234568') },
+    { ...second, apply_link: link.replace(/1234567/g, '1234568') },
   ]) expect(selectForYouJobs([first, other], opts).visibleJobs).toHaveLength(2);
 });
 
