@@ -8,21 +8,8 @@
  *    with the conversion rate between stages. Colour is never the only cue  - 
  *    every stage is labelled and counted.
  */
-import { useMemo } from 'react';
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  XAxis,
-  YAxis,
-} from 'recharts';
+import { lazy, Suspense, useMemo } from 'react';
 import { LineChart, Filter } from 'lucide-react';
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-  type ChartConfig,
-} from '@/components/ui/chart';
 import type { PipelineFunnel } from '@/types/pipeline';
 import { PanelCard, PanelEmpty, PanelError, ZoneHeading, Stat } from './primitives';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -41,9 +28,8 @@ function isoDay(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
-const trendConfig: ChartConfig = {
-  count: { label: 'Applications', color: 'hsl(var(--signal))' },
-};
+// Empty workspaces and unavailable history never need the chart library.
+const ApplicationChart = lazy(() => import('./ApplicationChart'));
 
 export function ApplicationTrend({
   state,
@@ -98,45 +84,9 @@ export function ApplicationTrend({
             Line chart of applications submitted per day over the last 30 days. Total in window:{' '}
             {windowTotal}.
           </figcaption>
-          <ChartContainer config={trendConfig} className="h-56 w-full">
-            <AreaChart data={series} margin={{ left: 4, right: 8, top: 8, bottom: 0 }}>
-              <defs>
-                <linearGradient id="today-trend-fill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="var(--color-count)" stopOpacity={0.25} />
-                  <stop offset="100%" stopColor="var(--color-count)" stopOpacity={0.02} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 3" />
-              <XAxis
-                dataKey="label"
-                tickLine={false}
-                axisLine={false}
-                minTickGap={40}
-                tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }}
-              />
-              <YAxis
-                allowDecimals={false}
-                domain={[0, 'auto']}
-                width={28}
-                tickLine={false}
-                axisLine={false}
-                tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }}
-              />
-              <ChartTooltip
-                cursor={{ stroke: 'hsl(var(--border))' }}
-                content={<ChartTooltipContent indicator="line" />}
-              />
-              <Area
-                type="monotone"
-                dataKey="count"
-                stroke="var(--color-count)"
-                strokeWidth={2}
-                fill="url(#today-trend-fill)"
-                dot={false}
-                activeDot={{ r: 4 }}
-              />
-            </AreaChart>
-          </ChartContainer>
+          <Suspense fallback={<Skeleton className="h-56 w-full" />}>
+            <ApplicationChart series={series} />
+          </Suspense>
           {/* Equivalent data table - hidden visually, available to assistive tech. */}
           {/* A table ignores height, so `sr-only` on the table itself still
               stretches the page: hide a wrapper instead. */}

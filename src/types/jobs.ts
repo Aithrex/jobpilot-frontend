@@ -437,6 +437,8 @@ export interface SavedJobFilters {
 }
 
 export interface JobSearchResponse {
+  /** Sources still running when this partial result was published. */
+  pending?: string[];
   jobs: Job[];
   total: number;
   total_pages?: number;
@@ -472,6 +474,8 @@ export interface BatchSearchParams {
 }
 
 export interface BatchSearchResponse {
+  /** Sources still running when this partial result was published. */
+  pending?: string[];
   jobs: Job[];
   total: number;
   queries_executed: number;

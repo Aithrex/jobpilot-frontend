@@ -6,7 +6,7 @@ import {
   CommandList, CommandSeparator, CommandShortcut,
 } from '@/components/ui/command';
 import { DialogTitle } from '@/components/ui/dialog';
-import { useTheme } from '@/components/theme-provider';
+import { useResolvedTheme, useTheme } from '@/components/theme-provider';
 import { useCombinedJobsCtx } from '@/components/job-search/CombinedJobsProvider';
 import { ALL_DESTINATIONS, NAV_ALL, navHref } from './nav.config';
 
@@ -37,8 +37,8 @@ export function CommandPalette() {
   const [query, setQuery] = useState('');
   const navigate = useNavigate();
   const jobs = useCombinedJobsCtx();
-  const { theme, setTheme } = useTheme();
-  const isDark = theme === 'dark';
+  const { setTheme } = useTheme();
+  const isDark = useResolvedTheme() === 'dark';
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

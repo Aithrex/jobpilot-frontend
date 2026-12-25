@@ -104,7 +104,9 @@ export function useSectionJump() {
       const top =
         window.scrollY + el.getBoundingClientRect().top + Math.max(0, padTop - 40) - NAV_CLEARANCE;
 
-      window.history.pushState(null, '', href);
+      window.history.pushState(window.history.state, '', href);
+        el.tabIndex = -1;
+        el.focus({ preventScroll: true });
       window.scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' });
     },
     [reduce],

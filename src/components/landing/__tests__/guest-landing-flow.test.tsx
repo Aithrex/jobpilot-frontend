@@ -579,6 +579,8 @@ describe('guest landing flow', () => {
 
     expect(screen.getAllByRole('link', { name: /Create free account/i }).length).toBeGreaterThan(0);
 
+    expect(screen.queryByText(/No account needed to see your matches/)).toBeNull();
+
     // Guest upload is paused, but the hero still has the account CTA.
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
 
@@ -1205,14 +1207,21 @@ describe('guest landing flow', () => {
     expect(screen.getByText('PostgreSQL')).toBeInTheDocument();
   });
 
-  test.todo(
-    '11b. reduced motion: the parsing-to-matches handoff specifically. Under the jsdom matchMedia ' +
-      'reduced-motion emulation, when the step advance originates from a resolved poll promise (not a user ' +
-      'event), the matches section entering AnimatePresence mode="wait" (GuestFlowShell) freezes on its ' +
-      'loading skeleton and never re-renders, even though guestMatches resolved and loadMatches consumed ' +
-      'the data (verified via instrumented mocks; an explicit act() flush does not unstick it). The same ' +
-      'handoff works with motion enabled, and hero-to-matches / matches-to-tailor handoffs work under reduced ' +
-      'motion. Possible real framer-motion 12.23 reduced-motion bug. Flagged to frontend-engineer for ' +
-      'browser verification before pinning behavior here.',
-  );
+  test('reduced motion shows matches after polling when there is no profile to reveal', async () => {
+    setReducedMotion(true);
+    api.guestOnboard.mockResolvedValue({
+      data: { guest_id: 'g-1', job_id: 'parse-job-1', device_token: 'dev-1' },
+      status: 202,
+    });
+    let finish!: (value: unknown) => void;
+    api.guestJobPoll.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+    api.guestMatches.mockResolvedValue({ data: matchesData(2), status: 200 });
+    renderLanding();
+    await pickFile();
+    await screen.findByRole('region', { name: 'Reading your resume' });
+    finish({ data: { parsed_resume: { structured: {} }, guest: parseResult.guest }, status: 200 });
+    const list = await findDesktopMatchesList();
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    expect(api.guestMatches).toHaveBeenCalledTimes(1);
+  });
 });

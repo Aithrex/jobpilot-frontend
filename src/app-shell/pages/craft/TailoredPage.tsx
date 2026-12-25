@@ -252,7 +252,7 @@ export default function TailoredPage() {
     const key = `${rec.record_id}-${version.version_id}-${fmt}`;
     setDownloading(key);
     // Need the full tailored_resume JSON - fetch if we don't have it
-    let tailored = (version as any).tailored_resume;
+    let tailored = version.tailored_resume;
     if (!tailored) {
       const fullResp = await apiService.getTailoringRecord(rec.record_id);
       if (fullResp.error || !fullResp.data?.record) {
@@ -262,7 +262,7 @@ export default function TailoredPage() {
       }
       const full = fullResp.data.record as TailoringRecord;
       const v = full.versions?.find(vv => vv.version_id === version.version_id);
-      tailored = (v as any)?.tailored_resume;
+      tailored = v?.tailored_resume;
       if (!tailored) {
         setDownloading(null);
         toast.error("Couldn't find that version");
@@ -271,7 +271,7 @@ export default function TailoredPage() {
     }
     const r = await apiService.downloadTailoredResume(
       tailored,
-      (rec.jd_analysis || {}) as any,
+      rec.jd_analysis ?? {},
       fmt,
       {
         recordId: rec.record_id,

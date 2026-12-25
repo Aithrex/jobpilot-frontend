@@ -199,7 +199,7 @@ export function useJobSearch() {
           filtered_reasons: partial.filtered_reasons,
           selected_sources: partial.selected_sources,
           skipped_sources: partial.skipped_sources,
-          pending: (partial as any).pending,
+          pending: partial.pending,
           streaming: true,
           cache_bypassed: partial.cache_bypassed,
         });
@@ -283,7 +283,7 @@ export function useJobSearch() {
           filtered_reasons: partial.filtered_reasons,
           selected_sources: partial.selected_sources,
           skipped_sources: partial.skipped_sources,
-          pending: (partial as any).pending,
+          pending: partial.pending,
           streaming: true,
           cache_bypassed: partial.cache_bypassed,
         });

@@ -1,35 +1,24 @@
-/**
- * Notification preferences. Backend: /api/resume/notifications/*.
- * Channels other than email surface as "coming soon" when `available` is false.
- */
-
-export type NotificationChannel = 'email' | 'whatsapp' | 'sms' | 'push';
-
-export interface NotificationChannelState {
-  enabled: boolean;
-  /** When false the channel is not yet live - render as "coming soon". */
-  available: boolean;
-  address?: string;
-}
-
+/** Mirrors services.notifications.service.get_prefs. Event writes are partial.
+ * Quiet hours, unlike events, are replaced as a whole by the server. */
 export interface NotificationQuietHours {
   enabled: boolean;
-  /** 24h "HH:MM" local time. */
-  start?: string;
-  end?: string;
-  timezone?: string;
-}
-
-export interface NotificationEvent {
-  key: string;
-  label: string;
-  description?: string;
-  enabled: boolean;
+  start: string;
+  end: string;
+  tz: string;
 }
 
 export interface NotificationPrefs {
-  master_enabled: boolean;
-  channels: Record<NotificationChannel, NotificationChannelState>;
-  events: NotificationEvent[];
+  unsubscribed: boolean;
+  events: Record<string, boolean>;
   quiet_hours: NotificationQuietHours;
+}
+
+export function validPrefs(value: NotificationPrefs | undefined): value is NotificationPrefs {
+  const hours = value?.quiet_hours;
+  return typeof value?.unsubscribed === 'boolean'
+    && !!value.events && typeof value.events === 'object' && !Array.isArray(value.events)
+    && Object.values(value.events).every(v => typeof v === 'boolean')
+    && typeof hours?.enabled === 'boolean'
+    && typeof hours.tz === 'string' && hours.tz.length > 0
+    && [hours.start, hours.end].every(t => typeof t === 'string' && /^([01]?\d|2[0-3]):[0-5]\d$/.test(t));
 }

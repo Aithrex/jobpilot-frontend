@@ -1,15 +1,15 @@
-import { useState, useEffect, useCallback, useMemo, useRef, FormEvent } from 'react';
+import { lazy, Suspense, useState, useEffect, useCallback, useMemo, useRef, FormEvent } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { DURATION, EASE_DECELERATE, indicatorSpring } from '@/lib/motion';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiService, type AdminPipeline, type AdminUserOverride } from '@/lib/api';
 import { useNavigate } from 'react-router-dom';
-import { FeedbackPanel } from './admin/FeedbackPanel';
-import { QuotasPanel } from './admin/QuotasPanel';
-import { TechFeedOpsPanel } from './admin/TechFeedOpsPanel';
-import { GmailAccessPanel } from './admin/GmailAccessPanel';
-import { RadarPanel } from './admin/RadarPanel';
+const FeedbackPanel = lazy(() => import('./admin/FeedbackPanel').then(m => ({ default: m.FeedbackPanel })));
+const QuotasPanel = lazy(() => import('./admin/QuotasPanel').then(m => ({ default: m.QuotasPanel })));
+const TechFeedOpsPanel = lazy(() => import('./admin/TechFeedOpsPanel').then(m => ({ default: m.TechFeedOpsPanel })));
+const GmailAccessPanel = lazy(() => import('./admin/GmailAccessPanel').then(m => ({ default: m.GmailAccessPanel })));
+const RadarPanel = lazy(() => import('./admin/RadarPanel').then(m => ({ default: m.RadarPanel })));
 
 type Tab =
   | 'overview'
@@ -173,75 +173,12 @@ function StatusPill({ status, size = 'md' }: { status?: string; size?: 'sm' | 'm
   );
 }
 
-function Sparkline({ data, color = 'indigo', width = 80, height = 28 }: {
-  data: number[]; color?: 'indigo' | 'emerald' | 'violet' | 'amber' | 'rose' | 'cyan';
-  width?: number; height?: number;
-}) {
-  if (!data || data.length < 2) {
-    return <div className="h-7 w-20 rounded bg-muted/40" />;
-  }
-  const min = Math.min(...data);
-  const max = Math.max(...data);
-  const range = max - min || 1;
-  const points = data.map((v, i) => {
-    const x = (i / (data.length - 1)) * width;
-    const y = height - ((v - min) / range) * (height - 4) - 2;
-    return [x, y];
-  });
-  const path = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p[0]},${p[1]}`).join(' ');
-  const areaPath = `${path} L ${width},${height} L 0,${height} Z`;
-  const SPARK_TOKEN = {
-    indigo: 'hsl(var(--primary))',
-    emerald: 'hsl(var(--signal))',
-    violet: 'hsl(var(--primary))',
-    amber: 'hsl(var(--warning))',
-    rose: 'hsl(var(--muted-foreground))',
-    cyan: 'hsl(var(--info))',
-  } as const;
-  const colorMap = { stroke: SPARK_TOKEN[color], fill: `url(#spark-${color})` };
-  return (
-    <svg width={width} height={height} className="overflow-visible">
-      <defs>
-        <linearGradient id="spark-indigo" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" style={{ stopColor: 'hsl(var(--primary))', stopOpacity: 0.35 }} />
-          <stop offset="100%" style={{ stopColor: 'hsl(var(--primary))', stopOpacity: 0 }} />
-        </linearGradient>
-        <linearGradient id="spark-emerald" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" style={{ stopColor: 'hsl(var(--signal))', stopOpacity: 0.35 }} />
-          <stop offset="100%" style={{ stopColor: 'hsl(var(--signal))', stopOpacity: 0 }} />
-        </linearGradient>
-        <linearGradient id="spark-violet" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" style={{ stopColor: 'hsl(var(--primary))', stopOpacity: 0.35 }} />
-          <stop offset="100%" style={{ stopColor: 'hsl(var(--primary))', stopOpacity: 0 }} />
-        </linearGradient>
-        <linearGradient id="spark-amber" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" style={{ stopColor: 'hsl(var(--warning))', stopOpacity: 0.35 }} />
-          <stop offset="100%" style={{ stopColor: 'hsl(var(--warning))', stopOpacity: 0 }} />
-        </linearGradient>
-        <linearGradient id="spark-rose" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" style={{ stopColor: 'hsl(var(--muted-foreground))', stopOpacity: 0.35 }} />
-          <stop offset="100%" style={{ stopColor: 'hsl(var(--muted-foreground))', stopOpacity: 0 }} />
-        </linearGradient>
-        <linearGradient id="spark-cyan" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" style={{ stopColor: 'hsl(var(--info))', stopOpacity: 0.35 }} />
-          <stop offset="100%" style={{ stopColor: 'hsl(var(--info))', stopOpacity: 0 }} />
-        </linearGradient>
-      </defs>
-      <path d={areaPath} fill={colorMap.fill} />
-      <path d={path} stroke={colorMap.stroke} strokeWidth={1.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx={points[points.length - 1][0]} cy={points[points.length - 1][1]} r={2.5} fill={colorMap.stroke} />
-    </svg>
-  );
-}
-
 function KPICard({
-  label, value, sub, icon, color = 'indigo', trend, sparklineData,
+  label, value, sub, icon, color = 'indigo',
 }: {
   label: string; value: number | string; sub?: string;
   icon: React.ReactNode;
   color?: 'indigo' | 'emerald' | 'amber' | 'rose' | 'cyan' | 'violet';
-  trend?: { direction: 'up' | 'down' | 'flat'; pct?: number };
-  sparklineData?: number[];
 }) {
   const iconBg: Record<string, string> = {
     indigo:  'bg-primary/10 text-primary ring-primary/20',
@@ -251,43 +188,23 @@ function KPICard({
     cyan:    'bg-info/10 text-info ring-info/20',
     violet:  'bg-primary/10 text-primary ring-primary/20',
   };
-  const trendCls =
-    trend?.direction === 'up' ? 'text-success' :
-    trend?.direction === 'down' ? 'text-destructive' : 'text-muted-foreground';
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: DURATION.base, ease: EASE_DECELERATE }}
-      className="group relative overflow-hidden rounded-2xl border border-border bg-card p-5 shadow-soft transition-colors hover:border-foreground/20"
+    <div
+      className="group relative overflow-hidden rounded-2xl border border-border bg-card p-3 sm:p-5 shadow-soft"
     >
       <div className="relative flex items-start justify-between gap-4">
         <div className="space-y-2 min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className={`inline-flex items-center justify-center rounded-xl p-2 ring-1 ${iconBg[color]}`}>
+            <span className={`hidden sm:inline-flex items-center justify-center rounded-xl p-2 ring-1 ${iconBg[color]}`}>
               {icon}
             </span>
-            <p className="text-caption-sm text-muted-foreground uppercase tracking-wider font-semibold">{label}</p>
+            <p className="text-caption-sm text-muted-foreground sm:uppercase sm:tracking-wider font-semibold">{label}</p>
           </div>
           <p className="font-display text-headline-lg text-foreground tabular-nums">{value}</p>
-          <div className="flex items-center gap-2">
-            {trend && (
-              <span className={`inline-flex items-center gap-0.5 text-caption-sm font-semibold ${trendCls}`}>
-                {trend.direction === 'up' && '↑'}
-                {trend.direction === 'down' && '↓'}
-                {trend.direction === 'flat' && '→'}
-                {trend.pct !== undefined && `${Math.abs(trend.pct).toFixed(0)}%`}
-              </span>
-            )}
-            {sub && <p className="text-xs text-muted-foreground truncate">{sub}</p>}
-          </div>
+          {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
         </div>
-        {sparklineData && sparklineData.length >= 2 && (
-          <div className="shrink-0 -mr-1">
-            <Sparkline data={sparklineData} color={color} />
-          </div>
-        )}
       </div>
-    </motion.div>
+    </div>
   );
 }
 
@@ -365,140 +282,6 @@ function ActivityRow({ a }: { a: Activity }) {
         <TimeStamp iso={a.timestamp} className="block text-caption-sm text-muted-foreground mt-0.5" />
       </div>
     </div>
-  );
-}
-
-// ─── Recently Active Users ────────────────────────────────────────────────
-// Plain-English snapshot of who used the app most recently. Each row reads
-// like a sentence ("Asha - opened the app 3 minutes ago - uploaded a resume")
-// so a non-technical viewer can scan it without decoding tags or jargon.
-
-function presenceFor(iso?: string | null): { dot: string; ring: string; label: string } {
-  if (!iso) return { dot: 'bg-muted-foreground', ring: 'ring-border', label: 'Never seen' };
-  const mins = (Date.now() - new Date(iso).getTime()) / 60000;
-  if (mins < 5)        return { dot: 'bg-success motion-safe:animate-pulse', ring: 'ring-success/40', label: 'Online now' };
-  if (mins < 60)       return { dot: 'bg-success',                ring: 'ring-success/30', label: 'Active' };
-  if (mins < 60 * 24)  return { dot: 'bg-warning',                ring: 'ring-warning/30', label: 'Today' };
-  if (mins < 60 * 24 * 7) return { dot: 'bg-info',                ring: 'ring-info/30',    label: 'This week' };
-  return { dot: 'bg-muted-foreground', ring: 'ring-border', label: 'A while ago' };
-}
-
-const ACTIVITY_LABEL: Record<string, string> = {
-  tracker:      'updated an application',
-  registration: 'created their account',
-  login:        'opened the app',
-  upload:       'uploaded a resume',
-  tailoring:    'tailored their resume',
-};
-
-function RecentlyActiveUsers({
-  users, activities, onSelect,
-}: {
-  users: AdminUser[];
-  activities: Activity[];
-  onSelect?: (email: string) => void;
-}) {
-  // Build the "most recently active" view from two signals: explicit activity
-  // events (high-fidelity, per-action) and last_login (covers users with no
-  // recent activity events but who still opened the app). The merged list is
-  // de-duplicated by email keeping the most recent timestamp per user.
-  const rows = useMemo(() => {
-    const byEmail = new Map<string, {
-      email: string; name?: string | null; lastSeen: string; lastAction?: string;
-    }>();
-
-    for (const a of activities) {
-      const existing = byEmail.get(a.email);
-      if (!existing || new Date(a.timestamp) > new Date(existing.lastSeen)) {
-        byEmail.set(a.email, {
-          email: a.email,
-          name: a.name,
-          lastSeen: a.timestamp,
-          lastAction: ACTIVITY_LABEL[a.type] || 'used the app',
-        });
-      }
-    }
-    for (const u of users) {
-      if (!u.last_login) continue;
-      const existing = byEmail.get(u.email);
-      if (!existing || new Date(u.last_login) > new Date(existing.lastSeen)) {
-        byEmail.set(u.email, {
-          email: u.email,
-          name: u.name,
-          lastSeen: u.last_login,
-          lastAction: 'opened the app',
-        });
-      } else if (existing && !existing.name && u.name) {
-        existing.name = u.name;
-      }
-    }
-
-    return Array.from(byEmail.values())
-      .sort((a, b) => new Date(b.lastSeen).getTime() - new Date(a.lastSeen).getTime())
-      .slice(0, 8);
-  }, [users, activities]);
-
-  if (rows.length === 0) {
-    return (
-      <EmptyHero
-        icon={<Icon.Users c="w-5 h-5" />}
-        title="No one has used the app yet"
-        subtitle="People appear here once they register and use the app."
-      />
-    );
-  }
-
-  return (
-    <ul className="divide-y divide-border">
-      {rows.map((r, i) => {
-        const presence = presenceFor(r.lastSeen);
-        const display = r.name || r.email.split('@')[0];
-        const Comp = onSelect ? 'button' : 'div';
-        return (
-          <li key={r.email + i}>
-            <Comp
-              {...(onSelect ? { onClick: () => onSelect(r.email), type: 'button' as const } : {})}
-              className={`w-full text-left flex items-center gap-3 px-4 sm:px-5 py-3 transition-colors ${
-                onSelect ? 'hover:bg-muted focus-visible:bg-muted focus-visible:outline-none cursor-pointer' : ''
-              }`}
-            >
-              <div className="relative shrink-0">
-                <Avatar seed={r.name || r.email} />
-                <span
-                  className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full ring-2 ring-background ${presence.dot}`}
-                  title={presence.label}
-                />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <p className="text-sm font-semibold text-foreground truncate max-w-[12rem] sm:max-w-none">
-                    {display}
-                  </p>
-                  <span className={`inline-flex items-center gap-1 text-caption-sm uppercase tracking-wider font-semibold rounded-full px-1.5 py-0.5 ring-1 ${presence.ring} text-ink-muted`}>
-                    <span className={`h-1.5 w-1.5 rounded-full ${presence.dot}`} />
-                    {presence.label}
-                  </span>
-                </div>
-                <p className="text-xs text-muted-foreground mt-0.5 truncate">
-                  <span className="text-muted-foreground">Last seen </span>
-                  <TimeStamp iso={r.lastSeen} className="text-foreground" />
-                  {r.lastAction && (
-                    <>
-                      <span className="text-muted-foreground"> · </span>
-                      <span>{r.lastAction}</span>
-                    </>
-                  )}
-                </p>
-                <p className="text-caption-sm text-muted-foreground font-mono mt-0.5 truncate">{r.email}</p>
-              </div>
-              {onSelect && (
-                <Icon.Chevron c="w-4 h-4 text-muted-foreground shrink-0" />
-              )}
-            </Comp>
-          </li>
-        );
-      })}
-    </ul>
   );
 }
 
@@ -854,7 +637,13 @@ export default function AdminPortal() {
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>('overview');
   const [stats, setStats] = useState<AdminStats | null>(null);
-  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [users, setUsers] = useState<AdminUser[] | null>(null);
+  const [userStatus, setUserStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [statsFailed, setStatsFailed] = useState(false);
+  const [trackerOpen, setTrackerOpen] = useState(false);
+  const statsRequest = useRef(0);
+  const usersRequest = useRef(0);
+  const reduceMotion = useReducedMotion();
   const [selectedUser, setSelectedUser] = useState<UserDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [hasMore, setHasMore] = useState(false);
@@ -865,6 +654,7 @@ export default function AdminPortal() {
     setSelectedUser(null);
     setLoading(false);
     setTab(next);
+    if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'instant' });
   };
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
@@ -876,26 +666,36 @@ export default function AdminPortal() {
   const isSuperAdmin = isAuthenticated && isAdmin;
 
   const fetchStats = useCallback(async () => {
+    const id = ++statsRequest.current;
     const res = await apiService.getAdminStats();
-    if (res.data?.total_users != null) setStats(res.data);
+    if (id !== statsRequest.current) return;
+    setStatsFailed(!res.data);
+    if (res.data) setStats(res.data);
     else if (res.error) setError(res.error);
   }, []);
   const fetchUsers = useCallback(async () => {
-    setLoading(true);
+    const id = ++usersRequest.current;
+    setUserStatus('loading');
     const res = await apiService.getAdminUsers();
+    if (id !== usersRequest.current) return;
     if (res.data?.users) {
       setUsers(res.data.users);
       setHasMore(res.data.has_more);
+      setUserStatus('ready');
+    } else {
+      setUserStatus('error');
+      if (res.error) setError(res.error);
     }
-    else if (res.error) setError(res.error);
-    setLoading(false);
   }, []);
   const fetchUserDetail = useCallback(async (email: string) => {
     setLoading(true);
     const request = ++detailRequest.current;
     const res = await apiService.getAdminUserDetail(email);
     if (request !== detailRequest.current) return;
-    if (res.data?.user) setSelectedUser(res.data);
+    if (res.data?.user) {
+      setSelectedUser(res.data);
+      if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'instant' });
+    }
     else if (res.error) setError(res.error);
     setLoading(false);
   }, []);
@@ -905,22 +705,18 @@ export default function AdminPortal() {
     fetchStats();
   }, [isSuperAdmin, fetchStats]);
 
+  // Sign-ins come from stats. Fetch the directory only for explicit drill-downs.
+  const needDirectory = (tab === 'users' && !selectedUser && !loading) || (tab === 'overview' && trackerOpen);
   useEffect(() => {
-    if (!isSuperAdmin) return;
-    // Overview and Users both surface the registered-user list (the Overview
-    // funnel / "recently active" widgets read from it), so hydrate it on
-    // landing for either tab.
-    if (tab === 'overview' || tab === 'users') {
-      if (users.length === 0) fetchUsers();
-    }
-  }, [tab, isSuperAdmin, users.length, fetchUsers]);
+    if (isSuperAdmin && needDirectory && userStatus === 'idle') void fetchUsers();
+  }, [needDirectory, isSuperAdmin, userStatus, fetchUsers]);
 
   const handleRefresh = async () => {
     setError(''); setRefreshing(true);
     await Promise.all([
       fetchStats(),
       selectedUser ? fetchUserDetail(selectedUser.user.email) : Promise.resolve(),
-      (tab === 'users' || tab === 'overview') ? fetchUsers() : Promise.resolve(),
+      needDirectory ? fetchUsers() : Promise.resolve(),
     ]);
     setRefreshing(false);
   };
@@ -952,7 +748,7 @@ export default function AdminPortal() {
 
   const tabMeta: Record<Tab, { title: string; subtitle: string }> = {
     overview:     { title: 'Overview',       subtitle: 'Pipeline and activity across the platform.' },
-    users:        { title: 'Users',          subtitle: `${stats?.total_users ?? 0} registered · ${stats?.users_7d ?? 0} this week` },
+    users:        { title: 'Users',          subtitle: stats ? `${stats.total_users} registered · ${stats.users_7d} new in 7 days` : 'Registered accounts' },
     quotas:       { title: 'Quotas',         subtitle: 'Daily tailor limits per user. Raise for active job hunts.' },
     feedback:     { title: 'Feedback',       subtitle: 'Notes, bugs and ideas from users.' },
     gmail:        { title: 'Gmail access',   subtitle: 'Connection health and automatic tracking.' },
@@ -978,7 +774,7 @@ export default function AdminPortal() {
         <Topbar
           title={tabMeta[tab].title}
           subtitle={tabMeta[tab].subtitle}
-          onRefresh={handleRefresh}
+          onRefresh={tab === 'overview' || tab === 'users' ? handleRefresh : undefined}
           refreshing={refreshing}
         />
 
@@ -987,7 +783,7 @@ export default function AdminPortal() {
           {error && (
             <motion.div
               initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: DURATION.base, ease: EASE_DECELERATE }}
+              transition={{ duration: reduceMotion ? 0 : DURATION.base, ease: EASE_DECELERATE }}
               role="alert"
               className="mx-4 sm:mx-6 mt-4 flex items-center justify-between gap-3 px-4 py-3 bg-destructive/10 border border-destructive/25 rounded-xl"
             >
@@ -1005,20 +801,28 @@ export default function AdminPortal() {
             <motion.div
               key={selectedUser ? `user-detail:${selectedUser.user.email}` : tab}
               initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: DURATION.base, ease: EASE_DECELERATE }}
+              transition={{ duration: reduceMotion ? 0 : DURATION.base, ease: EASE_DECELERATE }}
             >
               <PageShell>
+                <Suspense fallback={<div role="status" className="py-6 text-muted-foreground">Loading section...</div>}>
                 {selectedUser ? (
                   <UserDetailDrawer detail={selectedUser} onBack={() => changeTab('users')} />
                 ) : tab === 'overview' ? (
                   <OverviewPanel
                     stats={stats}
+                    statsFailed={statsFailed}
                     users={users}
+                    hasMore={hasMore}
+                    directoryFailed={userStatus === 'error'}
+                    trackerOpen={trackerOpen}
+                    onToggleTracker={setTrackerOpen}
                     onViewUsers={() => changeTab('users')}
                     onSelectUser={(email) => { changeTab('users'); fetchUserDetail(email); }}
                   />
                 ) : tab === 'users' ? (
-                  <UsersPanel hasMore={hasMore} stage={stage} setStage={setStage} users={users} loading={loading} search={userSearch} setSearch={setUserSearch} onSelect={fetchUserDetail} />
+                  userStatus === 'error' && !users ? (
+                    <p role="status">Accounts unavailable. Use Refresh to try again.</p>
+                  ) : <UsersPanel hasMore={hasMore} stage={stage} setStage={setStage} users={users ?? []} loading={loading || (!users && userStatus !== 'error')} search={userSearch} setSearch={setUserSearch} onSelect={fetchUserDetail} />
                 ) : tab === 'quotas' ? (
                   <QuotasPanel />
                 ) : tab === 'feedback' ? (
@@ -1030,6 +834,7 @@ export default function AdminPortal() {
                 ) : (
                   <TechFeedOpsPanel />
                 )}
+                </Suspense>
               </PageShell>
             </motion.div>
           </AnimatePresence>
@@ -1041,21 +846,27 @@ export default function AdminPortal() {
 
 // ─── Overview Panel ───────────────────────────────────────────────────────
 
-function OverviewPanel({ stats, users, onSelectUser, onViewUsers }: {
+function OverviewPanel({ stats, statsFailed, users, hasMore, directoryFailed, trackerOpen, onToggleTracker, onSelectUser, onViewUsers }: {
+  statsFailed: boolean;
+  hasMore: boolean;
+  directoryFailed: boolean;
+  trackerOpen: boolean;
+  onToggleTracker: (open: boolean) => void;
   onViewUsers: () => void;
   stats: AdminStats | null;
-  users: AdminUser[];
-  onSelectUser?: (email: string) => void;
+  users: AdminUser[] | null;
+  onSelectUser: (email: string) => void;
 }) {
+  if (!stats && statsFailed) return <p role="status">Overview unavailable. Use Refresh to try again.</p>;
   if (!stats) {
     return (
       <div className="space-y-6">
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="h-32 rounded-2xl bg-muted/40 animate-pulse" />
           ))}
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="h-28 rounded-2xl bg-muted/40 animate-pulse" />
           ))}
@@ -1067,41 +878,27 @@ function OverviewPanel({ stats, users, onSelectUser, onViewUsers }: {
       </div>
     );
   }
-  // Cheap "trend" signal based on 7d vs 30d - no per-day data available
-  const trendFrom = (seven: number, thirty: number): { direction: 'up' | 'down' | 'flat'; pct?: number } => {
-    if (thirty <= 0) return { direction: 'flat' };
-    const dailySeven = seven / 7;
-    const dailyThirty = thirty / 30;
-    if (dailyThirty === 0) return { direction: dailySeven > 0 ? 'up' : 'flat' };
-    const pct = ((dailySeven - dailyThirty) / dailyThirty) * 100;
-    if (Math.abs(pct) < 3) return { direction: 'flat', pct: 0 };
-    return { direction: pct > 0 ? 'up' : 'down', pct };
-  };
-
-  const usersTrend = trendFrom(stats.users_7d, stats.users_30d);
-  const tailoringTrend = trendFrom(stats.tailoring_7d, stats.tailoring_30d);
-
-  const activities: Activity[] = users.flatMap(u => u.pipeline?.last_updated_at ? [{
+  const activities: Activity[] = (users ?? []).flatMap(u => u.pipeline?.last_updated_at ? [{
     type: 'tracker', timestamp: u.pipeline.last_updated_at, email: u.email, name: u.name ?? undefined,
     detail: `${u.pipeline.in_progress} in progress · ${u.pipeline.by_status.rejected || 0} rejected`,
   }] : []).sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp)).slice(0, 20);
-  const storageMax = Math.max(1, stats.total_base_resumes, stats.total_versions, stats.legacy_generated_resumes);
+  const storageMax = Math.max(1, stats.total_base_resumes, stats.total_parsed_resumes, stats.total_versions, stats.legacy_generated_resumes);
 
   return (
     <div className="space-y-8">
       {/* Primary KPIs */}
       <div>
         <SectionHeading title="Snapshot" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
           <KPICard
             label="Total users" value={fmtNum(stats.total_users)}
-            sub={`+${stats.users_7d} this week · +${stats.users_30d} this month`}
-            icon={<Icon.Users c="w-4 h-4" />} color="indigo" trend={usersTrend}
+            sub={`+${stats.users_7d} in 7 days · +${stats.users_30d} in 30 days`}
+            icon={<Icon.Users c="w-4 h-4" />} color="indigo"
           />
           <KPICard
             label="Tailoring sessions" value={fmtNum(stats.total_tailoring_sessions)}
-            sub={`+${stats.tailoring_7d} this week · +${stats.tailoring_30d} this month`}
-            icon={<Icon.Bolt c="w-4 h-4" />} color="violet" trend={tailoringTrend}
+            sub={`+${stats.tailoring_7d} in 7 days · +${stats.tailoring_30d} in 30 days`}
+            icon={<Icon.Bolt c="w-4 h-4" />} color="violet"
           />
           <KPICard
             label="Applications" value={stats.pipeline ? fmtNum(stats.pipeline.total) : EMPTY_VALUE}
@@ -1110,15 +907,19 @@ function OverviewPanel({ stats, users, onSelectUser, onViewUsers }: {
           />
           <KPICard
             label="Prep packs" value={fmtNum(stats.total_interview_prep_packs)}
-            sub={`${stats.total_tailoring_sessions > 0 ? Math.round((stats.total_interview_prep_packs / stats.total_tailoring_sessions) * 100) : 0}% of sessions`}
+            sub="Interview prep packs created"
             icon={<Icon.Brain c="w-4 h-4" />} color="rose"
           />
         </div>
       </div>
 
-      <ApplicationPipeline pipeline={stats.pipeline} onViewUsers={onViewUsers} />
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        <RecentActivityCard activities={activities} users={users} onSelectUser={onSelectUser} />
+      <RecentActivityCard
+        signIns={stats.sign_ins} onSelectUser={onSelectUser}
+        activities={activities} trackerOpen={trackerOpen} onToggleTracker={onToggleTracker}
+        loading={!users} failed={directoryFailed} limited={hasMore}
+      />
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.4fr_1fr]">
+        <ApplicationPipeline pipeline={stats.pipeline} onViewUsers={onViewUsers} />
         <Card>
           <SectionHeading title="Resume activity" subtitle="Uploads, parsed files and versions." />
           <div className="space-y-5">
@@ -1148,7 +949,7 @@ function ApplicationPipeline({ pipeline, onViewUsers }: {
           <p className="text-sm text-muted-foreground">No applications tracked yet.</p>
         ) : (
           <div className="space-y-5">
-            <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <dl className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4 gap-3">
               {[
                 ['Applications', pipeline.total, 'text-foreground'],
                 ['In progress', pipeline.in_progress, 'text-primary'],
@@ -1183,83 +984,85 @@ function ApplicationPipeline({ pipeline, onViewUsers }: {
   );
 }
 
-// Right-column card on Overview. Two views: "People" (Recently active users
-// - the friendly default) and "Events" (the detailed activity log).
 function RecentActivityCard({
-  activities, users, onSelectUser,
+  signIns, onSelectUser, activities, trackerOpen, onToggleTracker, loading, failed, limited,
 }: {
+  signIns: AdminStats['sign_ins'];
+  onSelectUser: (email: string) => void;
   activities: Activity[];
-  users: AdminUser[];
-  onSelectUser?: (email: string) => void;
+  trackerOpen: boolean;
+  onToggleTracker: (open: boolean) => void;
+  loading: boolean;
+  failed: boolean;
+  limited: boolean;
 }) {
-  const [view, setView] = useState<'people' | 'events'>('people');
   return (
-    <div className="rounded-2xl border border-border bg-card shadow-soft overflow-hidden flex flex-col">
-      <div className="px-4 sm:px-5 py-4 border-b border-border flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="text-sm font-semibold text-foreground">
-            {view === 'people' ? 'Who used the app most recently' : 'Recent activity'}
-          </h3>
-          <p className="text-caption-sm text-muted-foreground mt-0.5">
-            {view === 'people' ? 'People sorted by their last visit' : 'Latest tracker update per account'}
-          </p>
-        </div>
-        {/* Segmented toggle - clearly labelled so the viewer knows what
-            switches between the two perspectives. */}
-        <div className="shrink-0 inline-flex items-center rounded-lg border border-border bg-muted/40 p-0.5 text-caption-sm">
-          <button
-            type="button"
-            onClick={() => setView('people')}
-            aria-pressed={view === 'people'}
-            className={`hit-target min-h-8 px-2.5 py-1 rounded-md font-medium transition-colors ${
-              view === 'people' ? 'bg-card text-foreground shadow-soft' : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            People
-          </button>
-          <button
-            type="button"
-            onClick={() => setView('events')}
-            aria-pressed={view === 'events'}
-            className={`hit-target min-h-8 px-2.5 py-1 rounded-md font-medium transition-colors ${
-              view === 'events' ? 'bg-card text-foreground shadow-soft' : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Tracker
-          </button>
+    <section aria-label="Account activity" className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4 sm:px-5">
+        <h2 className="text-base font-semibold">{trackerOpen ? 'Tracker updates' : 'Recent sign-ins'}</h2>
+        <div className="inline-flex rounded-lg bg-muted p-1 text-sm">
+          {['Sign-ins', 'Tracker'].map((label, i) => (
+            <button key={label} type="button" aria-pressed={trackerOpen === (i === 1)}
+              onClick={() => onToggleTracker(i === 1)}
+              className="min-h-10 rounded-md px-3 font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-sm">
+              {label}
+            </button>
+          ))}
         </div>
       </div>
-
-      <div className="max-h-[480px] overflow-y-auto overscroll-contain">
-        {view === 'people' ? (
-          <RecentlyActiveUsers users={users} activities={activities} onSelect={onSelectUser} />
-        ) : activities.length === 0 ? (
-          <div className="py-14">
-            <EmptyHero icon={<Icon.Sparkle c="w-5 h-5" />} title="No tracker updates available" />
+      {trackerOpen ? (
+        failed ? <p className="p-5">Tracker updates unavailable. Use Refresh to try again.</p>
+        : loading ? <p className="p-5" role="status">Loading updates...</p>
+        : (
+          <>
+            <p className="px-5 py-3 text-sm text-muted-foreground">
+              Latest update per account{limited ? ' among the newest 1,000 accounts' : ''}. Up to 20 shown.
+            </p>
+            {!activities.length && <p className="p-5">No tracker updates available.</p>}
+            <div className="max-h-96 divide-y divide-border overflow-y-auto">
+              {activities.map(a => <ActivityRow key={a.email} a={a} />)}
+            </div>
+          </>
+        )
+      ) : !signIns ? (
+        <p className="p-5">Sign-in data unavailable. Use Refresh to try again.</p>
+      ) : (
+        <div className="grid lg:grid-cols-[minmax(16rem,1fr)_2fr]">
+          <div className="space-y-4 bg-muted/30 p-5">
+            <p className="text-sm font-medium">Accounts signed in</p>
+            <dl className="space-y-3">
+              {([['24h', 'Last 24 hours'], ['7d', 'Last 7 days'], ['30d', 'Last 30 days']] as const).map(([key, label]) => (
+                <div key={key} className="flex items-center justify-between gap-3">
+                  <dt className="text-sm text-muted-foreground">{label}</dt>
+                  <dd className="font-display text-xl font-semibold tabular-nums">{signIns.accounts[key].toLocaleString()}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Each account counts once per period. Updated <time dateTime={signIns.measured_at}>{fmtAbsolute(signIns.measured_at)}</time> (local time).
+            </p>
           </div>
-        ) : (
-          <div className="divide-y divide-border">
-            {activities.map((a, i) => <ActivityRow key={i} a={a} />)}
-          </div>
-        )}
-      </div>
-
-      {/* Footer hint - gives the naive viewer a clear next action */}
-      <div className="border-t border-border px-4 sm:px-5 py-2.5 text-caption-sm text-muted-foreground flex items-center justify-between">
-        <span>
-          {view === 'people'
-            ? 'Select an account to see application outcomes'
-            : `${activities.length} event${activities.length === 1 ? '' : 's'}`}
-        </span>
-        {view === 'people' && (
-          <span className="hidden sm:inline-flex items-center gap-1.5">
-            <span className="h-1.5 w-1.5 rounded-full bg-success" /> Online
-            <span className="h-1.5 w-1.5 rounded-full bg-warning ml-2" /> Today
-            <span className="h-1.5 w-1.5 rounded-full bg-info ml-2" /> This week
-          </span>
-        )}
-      </div>
-    </div>
+          {signIns.latest.length === 0 ? <p className="p-5">No recorded sign-ins yet.</p> : (
+            <ul className="grid min-w-0 content-start sm:grid-cols-2" aria-label="Latest sign-ins">
+              {signIns.latest.map(row => (
+                <li key={row.email} className="min-w-0">
+                  <button type="button" onClick={() => onSelectUser(row.email)}
+                    className="flex w-full items-center gap-3 p-4 text-left transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                    <Avatar seed={row.name || row.email} size="sm" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">{row.name || row.email}</span>
+                      {row.name && <span className="block truncate text-xs text-muted-foreground">{row.email}</span>}
+                      <TimeStamp iso={row.last_login} prefix="Signed in" />
+                    </span>
+                    <Icon.Chevron c="h-4 w-4 shrink-0 text-muted-foreground" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -1301,8 +1104,8 @@ function UsersPanel({ users, loading, search, setSearch, stage, setStage, hasMor
 
   return (
     <div className="space-y-5">
-      {/* Summary pills */}
-      <div className="flex items-center gap-2 flex-wrap">
+      {/* Summary pills describe the directory, independently of search results. */}
+      {!loading && <div className="flex items-center gap-2 flex-wrap">
         <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-muted/40 border border-border text-xs">
           <span className="text-muted-foreground">{hasMore ? 'Latest accounts' : 'Total'}</span>
           <span className="font-bold text-foreground tabular-nums">{users.length}</span>
@@ -1312,13 +1115,14 @@ function UsersPanel({ users, loading, search, setSearch, stage, setStage, hasMor
           <span className="font-bold text-success tabular-nums">{parsedPct}%</span>
         </div>
         <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-primary/10 border border-primary/20 text-xs">
-          <span className="text-primary">Active this week</span>
+          <span className="text-primary">Signed in within 7 days</span>
           <span className="font-bold text-primary tabular-nums">{users.filter(u => {
-            if (!u.last_login) return false;
-            return Date.now() - new Date(u.last_login).getTime() < 7 * 86400000;
+            const time = parseISO(u.last_login)?.getTime();
+            const age = time == null ? -1 : Date.now() - time;
+            return age >= 0 && age <= 7 * 86400000;
           }).length}</span>
         </div>
-      </div>
+      </div>}
 
       <div className="flex items-center gap-3 flex-wrap">
         <div className="flex-1 min-w-[190px]"><SearchBox value={search} onChange={setSearch} placeholder="Search by name, email, or role..." /></div>
@@ -1347,15 +1151,10 @@ function UsersPanel({ users, loading, search, setSearch, stage, setStage, hasMor
       ) : (
         <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
           <div className="hidden md:grid grid-cols-[minmax(0,1fr)_minmax(300px,1.3fr)_100px_16px] gap-4 px-5 py-3 border-b border-border bg-muted/40 text-caption-sm uppercase tracking-wider text-muted-foreground font-semibold">
-            <span>User</span><span>Application status</span><span>Last login</span><span />
+            <span>User</span><span>Application status</span><span>Last sign-in</span><span />
           </div>
           <div className="divide-y divide-border">
             {filtered.map(u => {
-              const lastLoginDays = u.last_login ? (Date.now() - new Date(u.last_login).getTime()) / 86400000 : null;
-              const activityDot = lastLoginDays === null ? 'bg-muted-foreground' :
-                lastLoginDays < 1 ? 'bg-success' :
-                lastLoginDays < 7 ? 'bg-warning' :
-                lastLoginDays < 30 ? 'bg-muted-foreground' : 'bg-border';
               return (
                 <button
                   key={u.id}
@@ -1364,13 +1163,11 @@ function UsersPanel({ users, loading, search, setSearch, stage, setStage, hasMor
                   className="group w-full grid grid-cols-[minmax(0,1fr)_16px] md:grid-cols-[minmax(0,1fr)_minmax(300px,1.3fr)_100px_16px] gap-4 px-5 py-4 hover:bg-muted focus-visible:bg-muted focus-visible:outline-none transition-colors text-left items-center"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="relative">
-                      <Avatar seed={u.name || u.email} />
-                      <span className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ${activityDot} ring-2 ring-background`} />
-                    </div>
+                    <Avatar seed={u.name || u.email} />
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-foreground truncate">{u.name || u.email.split('@')[0]}</p>
                       <p className="text-caption-sm text-muted-foreground truncate font-mono">{u.email}</p>
+                      <span className="md:hidden"><TimeStamp iso={u.last_login} prefix="Last sign-in" /></span>
                       <p className="text-caption-sm truncate text-muted-foreground">
                         {u.role && <span>{u.role} · </span>}{u.tailoring_sessions ?? 0} tailored · {u.base_resumes ?? 0} uploads
                       </p>
@@ -1471,7 +1268,7 @@ function UserDetailDrawer({ detail, onBack }: { detail: UserDetail; onBack: () =
               </span>
               <span className="text-muted-foreground">·</span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="text-muted-foreground">Last active</span>
+                <span className="text-muted-foreground">Last sign-in</span>
                 <TimeStamp iso={u.last_login} className="text-xs text-ink-muted whitespace-nowrap" />
               </span>
               {u.last_login_ip && (<><span className="text-muted-foreground">·</span><span className="font-mono text-muted-foreground">{u.last_login_ip}</span></>)}

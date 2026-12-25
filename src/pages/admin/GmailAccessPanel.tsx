@@ -217,7 +217,13 @@ export function GmailAccessPanel() {
     return (
       <section className="space-y-4">
         <div>
-          <h3 className="font-semibold text-foreground">Gmail in production</h3>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="font-semibold text-foreground">Gmail in production</h3>
+            <button type="button" disabled={loading} onClick={load}
+              className="min-h-10 text-sm font-medium text-primary hover:underline disabled:opacity-60">
+              {loading ? 'Refreshing...' : 'Refresh Gmail access'}
+            </button>
+          </div>
           <p className="mt-1 text-body-sm text-muted-foreground">
             {overview.connect_is_offered === false
               ? 'New connections are disabled. Check the Gmail OAuth settings.'

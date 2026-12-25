@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiService } from '@/lib/api';
 import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
 
 interface FeedbackItem {
   id: string;
@@ -58,32 +59,45 @@ export function FeedbackPanel() {
   const [draftResponse, setDraftResponse] = useState('');
   const [savingId, setSavingId] = useState<string | null>(null);
 
+  const request = useRef(0);
+  const [error, setError] = useState(false);
+  const [loadedFilter, setLoadedFilter] = useState<StatusFilter>();
   const load = useCallback(async () => {
+    const id = ++request.current;
+    setError(false);
     setLoading(true);
     const resp = await apiService.getAdminFeedback(
       filter === 'all' ? undefined : (filter as 'open' | 'responded' | 'resolved'),
     );
+    if (id !== request.current) return;
     setLoading(false);
-    if (resp.error) {
-      toast.error("Couldn't load feedback", { description: resp.error });
+    if (!Array.isArray(resp.data?.feedback)) {
+      setError(true);
       return;
     }
-    setItems(resp.data?.feedback || []);
+    setLoadedFilter(filter);
+    setItems(resp.data.feedback);
   }, [filter]);
 
   useEffect(() => {
-    load();
+    void load();
+    return () => { request.current++; };
   }, [load]);
+
+  const visible = useMemo(() => {
+    if (filter !== loadedFilter) return [];
+    return filter === 'all' ? items : items.filter(item => item.status === filter);
+  }, [filter, loadedFilter, items]);
 
   const counts = useMemo(() => {
     const c = { open: 0, responded: 0, resolved: 0 };
-    for (const it of items) {
+    for (const it of visible) {
       if (it.status === 'open') c.open++;
       else if (it.status === 'responded') c.responded++;
       else if (it.status === 'resolved') c.resolved++;
     }
     return c;
-  }, [items]);
+  }, [visible]);
 
   const startReply = (id: string, existing: string | null) => {
     setRespondingId(id);
@@ -133,6 +147,7 @@ export function FeedbackPanel() {
           <button
             key={f}
             type="button"
+            disabled={!!savingId}
             onClick={() => setFilter(f)}
             aria-pressed={filter === f}
             className={`hit-target inline-flex min-h-8 items-center rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
@@ -151,50 +166,59 @@ export function FeedbackPanel() {
             ) : null}
           </button>
         ))}
+        <Button variant="outline" size="sm" disabled={loading || !!savingId} onClick={load}>
+          Refresh feedback
+        </Button>
       </div>
 
+      <p className="text-xs text-muted-foreground">Up to 500 recent messages per view.</p>
+      {error && <p role="alert" className="text-sm text-destructive">
+        Feedback unavailable.{visible.length > 0 && ' Showing the previous results.'}
+      </p>}
       {loading && (
         <div className="rounded-xl border border-border bg-card p-6 text-center text-sm text-muted-foreground">
           Loading feedback...
         </div>
       )}
 
-      {!loading && items.length === 0 && (
+      {!loading && !error && visible.length === 0 && (
         <div className="rounded-xl border border-border bg-card p-6 text-center text-sm text-muted-foreground">
           No feedback in this view.
         </div>
       )}
 
       <div className="space-y-3">
-        {items.map((it) => {
+        {visible.map((it) => {
           const isReplying = respondingId === it.id;
           return (
             <div key={it.id} className="rounded-xl border border-border bg-card p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-caption-sm font-medium ${TYPE_TONE[it.type] || TYPE_TONE.general}`}>
                     {TYPE_LABELS[it.type] || it.type}
                   </span>
                   <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-caption-sm font-medium ${STATUS_TONE[it.status] || STATUS_TONE.open}`}>
                     {it.status}
                   </span>
-                  <span className="font-mono text-xs text-muted-foreground">{it.email}</span>
+                  <span className="break-all font-mono text-xs text-muted-foreground">{it.email}</span>
                 </div>
                 <span className="text-caption-sm text-muted-foreground">{formatTs(it.created_at)}</span>
               </div>
 
-              <p className="mt-3 whitespace-pre-wrap text-sm text-foreground">{it.message}</p>
+              <p className="mt-3 whitespace-pre-wrap [overflow-wrap:anywhere] text-sm text-foreground">{it.message}</p>
 
               {it.admin_response && !isReplying && (
                 <div className="mt-3 rounded-lg border border-primary/20 bg-primary/5 p-3">
                   <div className="mb-1 text-caption-sm uppercase tracking-wide text-primary">Your response · {formatTs(it.responded_at)}</div>
-                  <p className="whitespace-pre-wrap text-sm text-foreground">{it.admin_response}</p>
+                  <p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-sm text-foreground">{it.admin_response}</p>
                 </div>
               )}
 
               {isReplying ? (
                 <div className="mt-3 space-y-2">
                   <textarea
+                    aria-label="Response to feedback"
+                    disabled={!!savingId}
                     value={draftResponse}
                     onChange={(e) => setDraftResponse(e.target.value)}
                     rows={4}
@@ -204,6 +228,7 @@ export function FeedbackPanel() {
                   />
                   <div className="flex justify-end gap-2">
                     <button
+                      disabled={!!savingId}
                       onClick={cancelReply}
                       className="hit-target inline-flex min-h-8 items-center rounded-md border border-border px-3 py-1 text-xs text-muted-foreground hover:text-foreground"
                     >
@@ -211,7 +236,7 @@ export function FeedbackPanel() {
                     </button>
                     <button
                       onClick={() => saveReply(it.id)}
-                      disabled={savingId === it.id}
+                      disabled={!!savingId || loading}
                       className="hit-target inline-flex min-h-8 items-center rounded-md border border-primary/50 bg-primary/10 px-3 py-1 text-xs font-medium text-primary hover:bg-primary/20 disabled:opacity-50"
                     >
                       {savingId === it.id ? 'Saving...' : 'Send response'}
@@ -221,6 +246,7 @@ export function FeedbackPanel() {
               ) : (
                 <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
                   <button
+                    disabled={!!savingId || loading}
                     onClick={() => startReply(it.id, it.admin_response)}
                     className="hit-target inline-flex min-h-8 items-center rounded-md border border-border px-3 py-1 text-xs text-ink-muted hover:bg-muted"
                   >
@@ -229,7 +255,7 @@ export function FeedbackPanel() {
                   {it.status !== 'resolved' && (
                     <button
                       onClick={() => setStatus(it.id, 'resolved')}
-                      disabled={savingId === it.id}
+                      disabled={!!savingId || loading}
                       className="hit-target inline-flex min-h-8 items-center rounded-md border border-success/40 bg-success/10 px-3 py-1 text-xs text-success hover:bg-success/20 disabled:opacity-50"
                     >
                       Mark resolved
@@ -238,7 +264,7 @@ export function FeedbackPanel() {
                   {it.status === 'resolved' && (
                     <button
                       onClick={() => setStatus(it.id, 'open')}
-                      disabled={savingId === it.id}
+                      disabled={!!savingId || loading}
                       className="hit-target inline-flex min-h-8 items-center rounded-md border border-border px-3 py-1 text-xs text-muted-foreground hover:bg-muted disabled:opacity-50"
                     >
                       Reopen

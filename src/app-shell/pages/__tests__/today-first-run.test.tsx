@@ -3,7 +3,7 @@
  * still loading. That swap dropped Continue workspace setup for anyone who
  * had not finished onboarding but already had applications or matches.
  */
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, test, vi, beforeEach, type Mock } from 'vitest';
@@ -158,4 +158,24 @@ describe('TodayPage first-run vs live dashboard', () => {
     expect(screen.getByRole('button', { name: /continue workspace setup/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /refresh dashboard/i })).not.toBeInTheDocument();
   });
+});
+
+test('shows tracker panels while readiness is pending and retains prior data on refresh failure', async () => {
+  auth.onboarded = true;
+  let finish!: (data: unknown) => void;
+  api.getCareerReadiness.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  api.getOverview.mockResolvedValueOnce(overview(37)).mockResolvedValue({ error: 'offline' });
+  api.listTailoringRecords.mockResolvedValueOnce(history(0)).mockResolvedValue({ error: 'offline' });
+  api.getPipelineFunnel.mockResolvedValue({ error: 'offline' });
+  renderHome();
+  expect((await screen.findAllByText('37')).length).toBeGreaterThan(0);
+  expect(await screen.findByText('No dated applications in the last 30 days')).toBeInTheDocument();
+  const refresh = screen.getByRole('button', { name: /refresh dashboard/i });
+  expect(refresh).toBeDisabled();
+  finish({ data: { dimensions: [], overall: 91 } });
+  await waitFor(() => expect(refresh).toBeEnabled());
+  fireEvent.click(refresh);
+  await screen.findByText(/Could not update role counts/);
+  expect(screen.getAllByText('37').length).toBeGreaterThan(0);
+  expect(screen.getByText('No dated applications in the last 30 days')).toBeInTheDocument();
 });

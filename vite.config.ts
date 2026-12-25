@@ -7,7 +7,19 @@ export default defineConfig(({ mode }) => ({
   base: '/', // absolute paths required for SPA routing on sub-paths
   // Older /assets/<hash> URLs can carry a year-long cached 404 from the
   // December outage. Move the whole module graph, including unchanged chunks.
-  build: { assetsDir: 'assets/v2' },
+  build: {
+    assetsDir: 'assets/v2',
+    rollupOptions: {
+      output: {
+        // Keep framework code cacheable across changes to product copy and routes.
+        manualChunks(id) {
+          if (/\/node_modules\/(?:react|react-dom|react-router|react-router-dom|@remix-run\/router|@tanstack\/(?:react-query|query-core))\//.test(id)) {
+            return 'framework';
+          }
+        },
+      },
+    },
+  },
   plugins: [react()],
   resolve: {
     alias: {

@@ -257,9 +257,11 @@ export default function TrackerPage() {
     }
   }, [setStatusForMany]);
 
+  // Keep Gmail mounted as the stage summary appears. It owns a connection
+  // check and can have a pending review action during a tracker refresh.
   const header = (
-    <div className="space-y-4">
-      {!loading && !records.length && <div className="flex justify-end"><ShareJob /></div>}
+    <div key="tracker-header" className="space-y-4">
+      {!records.length && <div className="flex justify-end"><ShareJob /></div>}
       <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card shadow-soft">
         <GmailIntegration onSyncComplete={handleSyncComplete} showReviewQueue={false} inline />
       </div>
@@ -317,7 +319,7 @@ export default function TrackerPage() {
     return (
       <div className="space-y-4">
         {header}
-        <div className="rounded-2xl border border-dashed border-border p-12 text-center">
+        <div key="empty" className="rounded-2xl border border-dashed border-border px-5 py-7 text-center sm:p-12">
           <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
             <ClipboardList className="h-6 w-6" aria-hidden />
           </div>

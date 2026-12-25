@@ -14,7 +14,7 @@ const LINK_CLASS =
  * stopped being sold to. It lists where things are, in the same order and
  * with the same labels as the header, so the two never disagree.
  */
-export function LandingFooter() {
+export function LandingFooter({ sectionsVisible = true }: { sectionsVisible?: boolean } = {}) {
   const { isAuthenticated } = useAuth();
   return (
     <footer className="border-t border-border">
@@ -32,7 +32,7 @@ export function LandingFooter() {
           </Link>
 
           <nav className="flex flex-wrap items-center gap-x-8 gap-y-3" aria-label="Footer">
-            {PUBLIC_NAV.map((link) => (
+            {PUBLIC_NAV.filter(link => sectionsVisible || !link.anchorOnHome).map((link) => (
               <Link key={link.route} to={link.route} className={LINK_CLASS}>
                 {link.label}
               </Link>

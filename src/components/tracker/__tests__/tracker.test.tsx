@@ -827,3 +827,23 @@ describe('current stage shortcuts and scoped actions', () => {
     expect(updateApplication.mock.calls.map(([id]) => id).sort()).toEqual(['a', 'b']);
   });
 });
+
+test('does not remount Gmail as application rows arrive', async () => {
+  let release!: (value: unknown) => void;
+  listTailoringRecords.mockReturnValueOnce(new Promise(done => { release = done; }));
+  renderTracker();
+  const connection = screen.getByRole('button', { name: 'Connect Gmail' });
+  release({ data: { records: [record('example', 'Designer', TODAY)] } });
+  await screen.findByText('Current stage');
+  expect(screen.getByRole('button', { name: 'Connect Gmail' })).toBe(connection);
+});
+
+test('treats a missing records list as an error with a retry', async () => {
+  listTailoringRecords.mockResolvedValueOnce({ data: {} })
+    .mockResolvedValueOnce({ data: { records: [] } });
+  renderTracker();
+  const retry = await screen.findByRole('button', { name: 'Try again' });
+  expect(screen.queryByText('No applications yet')).toBeNull();
+  await userEvent.setup().click(retry);
+  expect(await screen.findByText('No applications yet')).toBeVisible();
+});

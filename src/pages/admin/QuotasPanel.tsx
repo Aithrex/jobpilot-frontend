@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiService } from '@/lib/api';
 import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
 
 interface PendingRequest {
   id: string;
@@ -36,13 +37,16 @@ function formatTs(iso: string | null) {
 
 export function QuotasPanel() {
   const [rows, setRows] = useState<AdminUserRow[]>([]);
-  const [defaultLimit, setDefaultLimit] = useState<number>(5);
+  const [defaultLimit, setDefaultLimit] = useState<number>();
+  const [hasMore, setHasMore] = useState(false);
+  const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
   const [savingEmail, setSavingEmail] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError('');
     // Pull users and open feedback together so we can surface pending
     // "request more tailors" asks right next to the limit controls - the
     // admin shouldn't have to cross-reference the Feedback tab to act.
@@ -51,11 +55,14 @@ export function QuotasPanel() {
       apiService.getAdminFeedback('open'),
     ]);
     setLoading(false);
-    if (resp.error) {
-      toast.error("Couldn't load users", { description: resp.error });
+    if (!Array.isArray(resp.data?.users) || typeof resp.data.default_daily_limit !== 'number') {
+      setError('Could not refresh quotas. Try again.');
       return;
     }
-    if (!resp.data) return;
+    setHasMore(resp.data.has_more);
+    if (!Array.isArray(fbResp.data?.feedback)) {
+      setError('Request status is unavailable. Quota limits are still shown.');
+    }
 
     // Map each user's email -> their most recent open quota-bump request.
     const pendingByEmail = new Map<string, PendingRequest>();
@@ -71,7 +78,7 @@ export function QuotasPanel() {
       }
     }
 
-    setDefaultLimit(resp.data.default_daily_limit ?? 5);
+    setDefaultLimit(resp.data.default_daily_limit);
     setRows(
       (resp.data.users || []).map((u) => ({
         id: u.id,
@@ -126,9 +133,10 @@ export function QuotasPanel() {
     const row = rows.find((r) => r.email === email);
     const pending = row?.pending_request;
     let resolvedPending = false;
-    if (pending && newLimit !== null) {
+    if (row && pending && newLimit !== null && resp.data.daily_tailor_limit_effective > row.daily_tailor_limit_effective) {
       const fbResp = await apiService.updateAdminFeedback(pending.id, { status: 'resolved' });
-      resolvedPending = !fbResp.error;
+      resolvedPending = fbResp.data?.status === 'resolved';
+      if (!resolvedPending) setError('The quota changed, but the request could not be resolved.');
     }
     setSavingEmail(null);
 
@@ -153,6 +161,17 @@ export function QuotasPanel() {
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">
+          {hasMore && 'Showing the newest 1,000 accounts. '}
+          Requests include up to 500 recent open messages.
+        </p>
+        <Button variant="outline" size="sm" disabled={loading || !!savingEmail} onClick={load}>
+          Refresh quotas
+        </Button>
+      </div>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {defaultLimit !== undefined && <>
       <div className="rounded-xl border border-border bg-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -182,9 +201,9 @@ export function QuotasPanel() {
         </div>
       </div>
 
-      <div className="rounded-xl border border-border bg-card overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
+      <div className="rounded-xl border border-border bg-card overflow-x-auto">
+        <table className="block w-full text-sm lg:table">
+          <thead className="sr-only lg:not-sr-only bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
               <th className="px-4 py-2">User</th>
               <th className="px-4 py-2">Today</th>
@@ -193,7 +212,7 @@ export function QuotasPanel() {
               <th className="px-4 py-2 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-border">
+          <tbody className="block lg:table-row-group divide-y divide-border">
             {loading && (
               <tr>
                 <td colSpan={5} className="px-4 py-6 text-center text-xs text-muted-foreground">
@@ -213,6 +232,7 @@ export function QuotasPanel() {
                 key={r.id}
                 row={r}
                 defaultLimit={defaultLimit}
+                disabled={loading || !!savingEmail}
                 saving={savingEmail === r.email}
                 onSave={(val) => setLimit(r.email, val)}
               />
@@ -220,6 +240,8 @@ export function QuotasPanel() {
           </tbody>
         </table>
       </div>
+      </>}
+      {loading && defaultLimit === undefined && <p role="status">Loading quotas...</p>}
     </div>
   );
 }
@@ -228,11 +250,13 @@ function QuotaRow({
   row,
   defaultLimit,
   saving,
+  disabled,
   onSave,
 }: {
   row: AdminUserRow;
   defaultLimit: number;
   saving: boolean;
+  disabled: boolean;
   onSave: (val: number | null) => void;
 }) {
   const [draft, setDraft] = useState<string>(
@@ -252,8 +276,8 @@ function QuotaRow({
       onSave(null);
       return;
     }
-    const n = parseInt(trimmed, 10);
-    if (Number.isNaN(n) || n < 0 || n > 1000) {
+    const n = Number(trimmed);
+    if (!/^\d+$/.test(trimmed) || n > 1000) {
       toast.error('Enter a limit between 0 and 1000');
       return;
     }
@@ -264,9 +288,9 @@ function QuotaRow({
 
   return (
     <>
-    <tr className={`hover:bg-muted ${pending ? 'bg-warning/5' : ''}`}>
-      <td className="px-4 py-3 align-middle">
-        <div className="flex items-center gap-2">
+    <tr className={`grid grid-cols-2 items-center lg:table-row hover:bg-muted ${pending ? 'bg-warning/5' : ''}`}>
+      <td className="col-span-2 min-w-0 [overflow-wrap:anywhere] px-4 py-3 align-middle">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-foreground">{row.name || row.email.split('@')[0]}</span>
           {pending && (
             <span className="inline-flex items-center rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-caption-sm font-medium text-warning">
@@ -277,6 +301,7 @@ function QuotaRow({
         <div className="font-mono text-xs text-muted-foreground">{row.email}</div>
       </td>
       <td className="px-4 py-3 align-middle">
+        <span className="block text-xs text-muted-foreground lg:hidden">Today</span>
         <span className={`text-sm font-medium ${overflowing ? 'text-destructive' : 'text-foreground'}`}>{ratio}</span>
       </td>
       <td className="px-4 py-3 align-middle text-sm">
@@ -290,19 +315,21 @@ function QuotaRow({
       </td>
       <td className="px-4 py-3 align-middle">
         <input
+          aria-label={`Daily quota for ${row.email}`}
+          disabled={disabled}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && apply()}
           inputMode="numeric"
           placeholder={`default (${defaultLimit})`}
-          className="w-32 rounded-md border border-border bg-muted/40 px-2 py-1 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/60 focus:outline-none"
+          className="min-h-10 w-full lg:w-32 rounded-md border border-border bg-muted/40 px-2 py-1 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/60 focus:outline-none"
         />
       </td>
       <td className="px-4 py-3 align-middle text-right">
         <button
           type="button"
           onClick={apply}
-          disabled={saving}
+          disabled={disabled}
           className="hit-target inline-flex min-h-8 items-center rounded-md border border-primary/50 bg-primary/10 px-3 py-1 text-xs font-medium text-primary hover:bg-primary/20 disabled:opacity-50"
         >
           {saving ? 'Saving...' : 'Save'}
@@ -311,7 +338,7 @@ function QuotaRow({
           <button
             type="button"
             onClick={() => onSave(null)}
-            disabled={saving}
+            disabled={disabled}
             className="hit-target ml-2 inline-flex min-h-8 items-center rounded-md border border-border px-3 py-1 text-xs text-muted-foreground hover:text-foreground disabled:opacity-50"
           >
             Reset
@@ -320,16 +347,16 @@ function QuotaRow({
       </td>
     </tr>
     {pending && (
-      <tr className="bg-warning/5">
+      <tr className="block lg:table-row bg-warning/5">
         <td colSpan={5} className="px-4 pb-3 pt-0">
           <div className="rounded-lg border border-warning/20 bg-warning/5 p-3">
             <div className="mb-1 flex items-center gap-2 text-caption-sm uppercase tracking-wide text-warning">
               <span>Request for more tailors</span>
               {pending.created_at && <span className="text-warning">· {formatTs(pending.created_at)}</span>}
             </div>
-            <p className="whitespace-pre-wrap text-sm text-ink-muted">{pending.message}</p>
+            <p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-sm text-ink-muted">{pending.message}</p>
             <p className="mt-1.5 text-caption-sm text-muted-foreground">
-              Set a higher limit above and hit Save. This request resolves automatically.
+              Save a higher limit to resolve this request.
             </p>
           </div>
         </td>
