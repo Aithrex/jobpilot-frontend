@@ -9,7 +9,7 @@
  * Saved and Applied are lists of the user's own roles. The board's search and
  * filters do not apply to them, so they are not shown there.
  */
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
@@ -122,11 +122,21 @@ describe('DiscoverPage section-aware Jobs chrome', () => {
     expect(screen.queryByText(/scan one catalog at a time/i)).not.toBeInTheDocument();
   });
 
-  test('a phone gets one summary button that opens every editor', () => {
+  test('the mobile filter button only names a mounted drawer and returns focus on Escape', async () => {
     renderDiscover('/app/jobs/for-you');
-    expect(
-      screen.getByRole('button', { name: /edit your job search and filters/i }),
-    ).toHaveAttribute('aria-controls', 'job-feed-sheet');
+    const trigger = screen.getByRole('button', { name: /edit your job search and filters/i });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).not.toHaveAttribute('aria-controls');
+    trigger.focus();
+    fireEvent.click(trigger);
+    const drawer = await screen.findByRole('dialog', { name: /your job search/i });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(trigger).toHaveAttribute('aria-controls', drawer.id);
+    fireEvent.keyDown(drawer, { key: 'Escape' });
+    await waitFor(() => expect(drawer).not.toBeInTheDocument());
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).not.toHaveAttribute('aria-controls');
+    expect(trigger).toHaveFocus();
   });
 
   test('Career Portals hides the search bar and combined search', () => {

@@ -99,6 +99,7 @@ export function JobSearchBar() {
     setCompanies,
     companyFacets,
     recency,
+    customizeOpen,
     setCustomizeOpen,
   } = ctx;
 
@@ -226,7 +227,10 @@ export function JobSearchBar() {
         type="button"
         onClick={() => setCustomizeOpen(true)}
         aria-label="Edit your job search and filters"
-        aria-controls="job-feed-sheet"
+        id="job-feed-trigger"
+        aria-haspopup="dialog"
+        aria-expanded={customizeOpen}
+        aria-controls={customizeOpen ? 'job-feed-sheet' : undefined}
         className="job-search-bar press flex w-full items-center gap-3 px-3.5 py-2.5 text-left lg:hidden"
       >
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-primary" aria-hidden>
