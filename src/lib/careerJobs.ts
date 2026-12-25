@@ -325,6 +325,8 @@ export type SortJobsOptions = {
    * keeps passing still sits above every good one.
    */
   isPassedOver?: (job: WorkdayJob) => boolean;
+  /** Best match only. Prefer supported roles inside the current fit band. */
+  isPreferred?: (job: WorkdayJob) => boolean;
 };
 
 /** Age for "newest first": a published date, else first sighting; undated
@@ -394,6 +396,7 @@ export function sortJobsByMode(
     pin: pin(job),
     band: fitBandRankOf(job),
     passed: passedOf(job) ? 1 : 0,
+    preferred: opts?.isPreferred?.(job) ? 1 : 0,
     age: ageForSort(job),
     score: job.match_score ?? 0,
   }));
@@ -401,6 +404,7 @@ export function sortJobsByMode(
     if (a.pin !== b.pin) return a.pin - b.pin;
     if (a.band !== b.band) return a.band - b.band;
     if (a.passed !== b.passed) return a.passed - b.passed;
+    if (a.preferred !== b.preferred) return b.preferred - a.preferred;
     if (a.age !== b.age) return a.age < b.age ? -1 : 1;
     return b.score - a.score;
   });

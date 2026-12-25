@@ -185,6 +185,31 @@ describe('initial date based on visible resume and role matches', () => {
   const decide = (jobs: WorkdayJob[], over: Partial<ForYouFilters> = {}) =>
     selectForYouJobs(jobs, filters({ preferredTitles: ['Senior Software Engineer'], ...over })).initialRecency;
 
+  test('best match distinguishes a target or exact specialty from the rest of its occupation', () => {
+    const jobs = [
+      row('broad', { title: 'Recruiter', match_score: 76, fit: { ...fit, role_alignment: { tier: 'same_family' } } }),
+      row('target', { title: 'Workday Analyst', days_ago: 2, match_score: 72, fit: { ...fit, role_alignment: { tier: 'same_family' } } }),
+      row('specialty', { title: 'People Systems Analyst', days_ago: 1, match_score: 68, fit }),
+      row('preview', { title: 'Workday Analyst', score_basis: 'title_only', fit, match_score: 73 }),
+    ];
+    const order = (sortBy: ForYouFilters['sortBy']) =>
+      selectForYouJobs(jobs, filters({ recency: '7d', preferredTitles: ['Workday Analyst'], sortBy }))
+        .visibleJobs.map(j => j.job_id);
+    expect(order('score')).toEqual(['specialty', 'target', 'broad', 'preview']);
+    expect(order('posted')).toEqual(['broad', 'preview', 'specialty', 'target']);
+    expect(order('highest')).toEqual(['broad', 'preview', 'target', 'specialty']);
+  });
+
+  test('preserves a confirmed nontechnical specialty inside the occupation', () => {
+    const jobs = [
+      row('broad', { title: 'Recruiter', match_score: 76, fit: { ...fit, role_alignment: { tier: 'same_family' } } }),
+      row('hris', { title: 'HRIS Analyst', days_ago: 2, match_score: 72,
+        fit: { ...fit, role_alignment: { tier: 'adjacent_specialty', source: 'legacy_families' } } }),
+    ];
+    const result = selectForYouJobs(jobs, filters({ recency: '7d', preferredTitles: ['Workday Analyst'] }));
+    expect(result.visibleJobs.map(j => j.job_id)).toEqual(['hris', 'broad']);
+  });
+
   test('opens the month for a supported match when the week is empty', () => {
     const older = { ...recent, days_ago: 12 };
     expect(decide([older])).toBe('30d');
