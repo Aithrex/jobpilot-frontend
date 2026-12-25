@@ -94,6 +94,8 @@ test('newest first uses timestamps within today, highest score persists across d
     row('earlier', { days_ago: 2, date_posted: '2026-12-19T15:00:00Z', match_score: 93 }),
   ];
   const view = mount();
+  expect(screen.getByRole('radio', { name: 'Best match' })).toBeChecked();
+  await user.click(screen.getByRole('radio', { name: 'Newest first' }));
   await waitFor(() => expect(cardIds()).toEqual(['afternoon', 'morning']));
   expect(screen.getByRole('radio', { name: 'Newest first' })).toBeChecked();
   await user.click(screen.getByRole('radio', { name: 'Highest score' }));

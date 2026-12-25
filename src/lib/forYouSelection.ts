@@ -36,8 +36,7 @@ function searchText(value: string): string {
     .replace(/[-–—/]+/g, ' ');
 }
 
-function openingDate(today: WorkdayJob[], week: WorkdayJob[], titles: readonly string[]): WorkdayRecency {
-  if (!today.length) return week.length ? '7d' : 'today';
+function openingDate(today: WorkdayJob[], week: WorkdayJob[], month: WorkdayJob[], titles: readonly string[]): WorkdayRecency {
   const phrases = titles.map(rolePhrase).filter(t => t && !genericRole.test(t));
   const relevant = (job: WorkdayJob) => {
     const alignment = job.fit?.role_alignment;
@@ -49,6 +48,10 @@ function openingDate(today: WorkdayJob[], week: WorkdayJob[], titles: readonly s
     const title = ' ' + rolePhrase(jobTitleOf(job)) + ' ';
     return phrases.some(phrase => title.includes(' ' + phrase + ' '));
   };
+  if (!today.length) {
+    if (week.length) return '7d';
+    return month.some(relevant) ? '30d' : 'today';
+  }
   // The merged board can have today's matches from career pages while
   // every relevant Workday posting is further down the week.
   const isWorkday = (job: WorkdayJob) =>
@@ -309,11 +312,13 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
   let current = show([]);
   let today: WorkdayJob[] = [];
   let week: WorkdayJob[] = [];
+  let month: WorkdayJob[] = [];
   for (const option of RECENCY_OPTIONS) {
     const result = show(leveled.filter((job) => inRecencyWindow(job, option.maxDays, option.minDays)));
     recencyCounts[option.key] = result.shown.length;
     if (option.key === 'today') today = result.shown;
     if (option.key === '7d') week = result.shown;
+    if (option.key === '30d') month = result.shown;
     if (option.key === recencyWindow.key) current = result;
   }
 
@@ -379,7 +384,7 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
     repostsFolded: current.repostsFolded,
     repostCounts: current.repostCounts,
     recencyCounts,
-    initialRecency: openingDate(today, week, filters.preferredTitles ?? []),
+    initialRecency: openingDate(today, week, month, filters.preferredTitles ?? []),
     levelCounts,
     attainableCount: seniorityLevels.length && !seniorityLevels.includes('senior')
       ? current.shown.filter(job => job.posted_seniority === 'senior').length : 0,
