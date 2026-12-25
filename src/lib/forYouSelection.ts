@@ -67,6 +67,16 @@ function rolePreference(titles: readonly string[]) {
   return {
     relevant: (job: WorkdayJob) => relevant(job),
     isPreferred: (job: WorkdayJob) => phrases.length > 0 && !job.related_opportunity && relevant(job, true),
+    // A broad engineering family also covers civil, mechanical and manufacturing.
+    // Require the actual specialty verdict and a utility title before reordering.
+    isTargetSpecialty: power ? (job: WorkdayJob) => {
+      const alignment = job.fit?.role_alignment;
+      if (job.fit?.eligibility !== 'eligible' || alignment?.tier !== 'adjacent_specialty' ||
+          alignment.source !== 'legacy_families') return false;
+      const title = jobTitleOf(job);
+      return /\b(?:electrical|electric distribution|grid resilience|transmission line|substation|i\s*&\s*c|power systems?)\b/i.test(title) &&
+        !/\b(?:civil|structural|mechanical|fire protection|software|sales|network) engineer/i.test(title);
+    } : undefined,
   };
 }
 
@@ -237,7 +247,7 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
   const { recency, search, seniorityLevels, minScore, sponsorFilter, showApplied, sortBy,
     hiddenJobIds, getJobStatus, showWeaker = false, seenThrough = null, isPassedOver,
     companies, collapseReposts = false, place, includeUnknown = true } = filters;
-  const { relevant, isPreferred } = rolePreference(filters.preferredTitles ?? []);
+  const { relevant, isPreferred, isTargetSpecialty } = rolePreference(filters.preferredTitles ?? []);
   const newOnly = !!filters.newOnly && !!seenThrough;
   const recencyWindow = RECENCY_OPTIONS.find((option) => option.key === recency) ?? RECENCY_OPTIONS[0];
   // Postel: a pasted 'data   analyst' or a stray double space still matches.
@@ -304,7 +314,7 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
       }
     }
     markEmployerMirrors(beforeCompany, copies);
-    sortJobsByMode([...copies.keys()], sortBy, { isApplied, isPassedOver, isPreferred }).forEach((job, i) => order.set(job, i));
+    sortJobsByMode([...copies.keys()], sortBy, { isApplied, isPassedOver, isPreferred, isTargetSpecialty }).forEach((job, i) => order.set(job, i));
   }
   const foldReposts = (rows: WorkdayJob[]) => {
     const repostCounts = new Map<string, number>();
@@ -430,7 +440,7 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
   const companyFacets = [...byCompany.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 
   return {
-    visibleJobs: sortJobsByMode(current.shown, sortBy, { isApplied, isPassedOver, isPreferred }),
+    visibleJobs: sortJobsByMode(current.shown, sortBy, { isApplied, isPassedOver, isPreferred, isTargetSpecialty }),
     /** Every company in the window with its type and card count. */
     companyFacets,
     /** Likely reposts folded under their first card (0 when not folding). */

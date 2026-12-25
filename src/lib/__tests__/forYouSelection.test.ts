@@ -279,6 +279,24 @@ describe('initial date based on visible resume and role matches', () => {
     expect(order(['Software Engineer'])[0]).toBe('Power Generation Software Engineer');
   });
 
+  test('a confirmed electrical specialty ranks ahead of broad engineering alternatives on a power search', () => {
+    const specialty = { ...fit, role_alignment: { tier: 'adjacent_specialty', source: 'legacy_families' } } as const;
+    const jobs = [
+      row('mechanical', { title: 'Mechanical Design Engineer', match_score: 71,
+        fit: { ...fit, role_alignment: { tier: 'adjacent_family' } } }),
+      row('electrical', { title: 'Electrical Design Engineer', fit: specialty, days_ago: 2, match_score: 62 }),
+      row('controls', { title: 'I&C Engineer', fit: specialty, days_ago: 4, match_score: 68 }),
+      row('strong', { title: 'Hardware Engineer', fit, match_score: 88 }),
+      row('demoted', { title: 'Grid Resilience Engineer', fit: specialty, sponsorship_demoted: true }),
+    ];
+    const order = (preferredTitles: string[], sortBy: ForYouFilters['sortBy'] = 'score') =>
+      selectForYouJobs(jobs, filters({ recency: '7d', preferredTitles, sortBy })).visibleJobs.map(j => j.job_id);
+    expect(order(['Power Systems Engineer'])).toEqual(['strong', 'controls', 'electrical', 'mechanical', 'demoted']);
+    expect(order(['Mechanical Design Engineer'])).toContain('electrical');
+    expect(order(['Mechanical Design Engineer']).indexOf('mechanical')).toBeLessThan(3);
+    expect(order(['Power Systems Engineer'], 'highest')).toEqual(['strong', 'demoted', 'mechanical', 'controls', 'electrical']);
+  });
+
   test('preserves a confirmed nontechnical specialty inside the occupation', () => {
     const jobs = [
       row('broad', { title: 'Recruiter', match_score: 76, fit: { ...fit, role_alignment: { tier: 'same_family' } } }),
