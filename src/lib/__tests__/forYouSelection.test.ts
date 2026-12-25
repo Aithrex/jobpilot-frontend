@@ -146,6 +146,27 @@ test('highest score leaves unscored rows last even when they carry a legacy numb
     .toEqual(['scored', 'unknown']);
 });
 
+test('one employer requisition across Workday and its careers site folds after filters', () => {
+  const shared = { tenant: 'acme', company: 'Acme', title: 'HR Technology Analyst' };
+  const wd = row('wd', { ...shared, canonical_employer_id: 'emp_123456789abc', location: 'USA - NC - Durham',
+    apply_link: 'https://acme.wd1.myworkdayjobs.com/External/job/Durham/HR-Tech_2644363' });
+  const web = row('web', { ...shared, location: 'Durham, NC', days_ago: 1,
+    apply_link: 'https://careers.acme.com/hr-tech/job/2644363' });
+  const opts = filters({ collapseReposts: true, recency: '7d' });
+  const result = selectForYouJobs([wd, web], opts);
+  expect(result.visibleJobs).toEqual([wd]);
+  expect(result.repostsFolded).toBe(1);
+  expect(selectForYouJobs([wd, web], { ...opts, hiddenJobIds: new Set(['wd']) }).visibleJobs).toEqual([web]);
+  expect(selectForYouJobs([wd, web], { ...opts, collapseReposts: false }).visibleJobs).toHaveLength(2);
+  for (const other of [
+    { ...web, tenant: 'elsewhere' }, { ...web, title: 'HRIS Analyst' }, { ...web, company: 'Different' },
+    { ...web, canonical_employer_id: 'emp_111111111111' },
+    { ...web, apply_link: 'https://careers.acme.com/hr-tech/job/2644364' },
+    { ...web, apply_link: 'https://careers.other.com/hr-tech/job/2644363' },
+    { ...web, apply_link: 'https://careers.acme.com/hr-tech/job/2644363?id=other' },
+  ]) expect(selectForYouJobs([wd, other], opts).visibleJobs).toHaveLength(2);
+});
+
 test('a filtered original cannot hide an eligible repost', () => {
   for (const original of [{ seniority: 'senior' as const }, { days_ago: 6 }]) {
     const result = selectForYouJobs([row('old', original), row('today', { possible_duplicate_of: 'old' })],

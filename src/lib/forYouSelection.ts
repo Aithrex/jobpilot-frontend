@@ -70,6 +70,34 @@ function rolePreference(titles: readonly string[]) {
   };
 }
 
+// Some employers publish a Workday requisition again on their own careers
+// site. Match only the two known URL formats, with matching employer, tenant,
+// full title and requisition number. Keep ambiguous groups separate.
+function markEmployerMirrors(rows: WorkdayJob[], copies: Map<WorkdayJob, string>) {
+  const groups = new Map<string, { wd: WorkdayJob[]; web: WorkdayJob[] }>();
+  for (const job of rows) {
+    const link = job.apply_link ?? '';
+    if (!job.tenant || !job.company || !jobTitleOf(job) || !link.includes('/job/')) continue;
+    const wd = /^https:\/\/([a-z0-9-]+)\.wd\d+\.myworkdayjobs\.com\/[^?#]+\/job\/[^?#]+_(\d{6,})\/?$/i.exec(link);
+    const match = wd ?? /^https:\/\/(?:jobs|careers)\.([a-z0-9-]+)\.com\/[^?#]+\/job\/(\d{6,})\/?$/i.exec(link);
+    if (!match || match[1].toLowerCase() !== job.tenant.toLowerCase()) continue;
+    const key = JSON.stringify(['mirror', job.tenant, job.company.trim().toLowerCase(),
+      jobTitleOf(job).trim().toLowerCase(), match[2]]);
+    const group = groups.get(key) ?? { wd: [], web: [] };
+    if (wd) group.wd.push(job);
+    else group.web.push(job);
+    groups.set(key, group);
+  }
+  for (const [key, { wd, web }] of groups) {
+    if (wd.length !== 1 || web.length !== 1 || copies.has(wd[0]) || copies.has(web[0])) continue;
+    const a = wd[0].canonical_employer_id;
+    const b = web[0].canonical_employer_id;
+    if (a && b && a !== b) continue;
+    copies.set(wd[0], key);
+    copies.set(web[0], key);
+  }
+}
+
 function openingDate(today: WorkdayJob[], week: WorkdayJob[], month: WorkdayJob[], relevant: (job: WorkdayJob) => boolean): WorkdayRecency {
   if (!today.length) {
     if (week.length) return '7d';
@@ -275,6 +303,7 @@ export function selectForYouJobs(jobs: WorkdayJob[], filters: ForYouFilters) {
         copies.set(job, key);
       }
     }
+    markEmployerMirrors(beforeCompany, copies);
     sortJobsByMode([...copies.keys()], sortBy, { isApplied, isPassedOver, isPreferred }).forEach((job, i) => order.set(job, i));
   }
   const foldReposts = (rows: WorkdayJob[]) => {
