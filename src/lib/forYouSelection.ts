@@ -38,18 +38,30 @@ function searchText(value: string): string {
 
 function rolePreference(titles: readonly string[]) {
   const phrases = titles.map(rolePhrase).filter(t => t && !genericRole.test(t));
+  const power = phrases.some(t => /\b(?:power systems?|power engineer|substation|grid engineer)\b/.test(t));
+  const controls = phrases.some(t => /\bcontrols? engineer\b/.test(t));
+  const fire = phrases.some(t => /\bfire protection\b/.test(t));
   const relevant = (job: WorkdayJob, includeSpecialty = false) => {
     const alignment = job.fit?.role_alignment;
     if (job.score_basis === 'title_only' || job.fit?.eligibility === 'ineligible' ||
         job.fit?.eligibility === 'not_scored' || alignment?.cross_domain || alignment?.tier === 'unrelated') return false;
     const band = fitBandOf(job).key;
     if (band !== 'possible' && band !== 'good' && band !== 'strong') return false;
+    // A protection engineer on a power grid works on relays. The shorter
+    // phrase also appears verbatim in unrelated fire safety titles.
+    if (includeSpecialty && power && !fire && /\bfire[ -]protection\b/i.test(jobTitleOf(job))) return false;
     // fit_score uses adjacent_specialty for a shared named specialty in
     // legacy families (such as HR systems). Other adjacent roles can differ.
     if (includeSpecialty && (alignment?.tier === 'exact_specialty' ||
         (alignment?.tier === 'adjacent_specialty' && alignment.source === 'legacy_families'))) return true;
     if (!phrases.length) return alignment?.tier === 'exact_specialty' || alignment?.tier === 'same_family';
     const title = ' ' + rolePhrase(jobTitleOf(job)) + ' ';
+    if (includeSpecialty && power && alignment && ['same_family', 'adjacent_family'].includes(alignment.tier ?? '') &&
+        /\bengineer\b/.test(title) && !/\b(?:software|cloud|data|site reliability|network|sales)\b/.test(title)) {
+      if (/\b(?:electric(?:al)? (?:distribution|transmission)|power (?:station|generation|grid|transmission|distribution)|substation)\b/.test(title)) return true;
+      // Test I&C before normalization removes the Roman level marker I.
+      if (controls && (/\bi\s*&\s*c\b/i.test(jobTitleOf(job)) || /\binstrumentation (?:and )?controls?\b/.test(title))) return true;
+    }
     return phrases.some(phrase => title.includes(' ' + phrase + ' '));
   };
   return {
