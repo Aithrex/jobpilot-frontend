@@ -464,3 +464,33 @@ describe('Evidence on personalized boards', () => {
     expect(selectForYouJobs([job], filters({ showWeaker: true })).visibleJobs).toEqual([job]);
   });
 });
+
+test.each([
+  'https://acme.wd1.myworkdayjobs.com/External/job/USA-IL/Engineer_R1234567',
+  'https://jobs.acme.com/positions/1234567?gh_jid=1234567',
+])('one confirmed requisition can have two location spellings: %s', link => {
+  const first = row('direct', { apply_link: link, location: 'IL - Work from home', canonical_employer_id: 'emp_123456789abc' });
+  const second = row('mirror', { apply_link: link + (link.includes('?') ? '&' : '?') + 'utm_source=web',
+    location: 'Work at Home, Illinois', days_ago: 1 });
+  const opts = filters({ recency: '7d', collapseReposts: true });
+  const jobs = mergeJobs([first], [second]);
+  expect(jobs).toHaveLength(2);
+  const result = selectForYouJobs(jobs, opts);
+  expect(result.visibleJobs).toEqual([first]);
+  expect(result.repostsFolded).toBe(1);
+  expect(result.recencyCounts['7d']).toBe(1);
+  expect(selectForYouJobs(jobs, { ...opts, collapseReposts: false }).visibleJobs).toHaveLength(2);
+  expect(selectForYouJobs(jobs, { ...opts, hiddenJobIds: new Set(['direct']) }).visibleJobs).toEqual([second]);
+  for (const other of [
+    { ...second, canonical_employer_id: 'emp_111111111111' },
+    { ...second, company: 'Another employer' }, { ...second, title: 'Software Engineer II' },
+    { ...second, apply_link: link.replaceAll('1234567', '1234568') },
+  ]) expect(selectForYouJobs([first, other], opts).visibleJobs).toHaveLength(2);
+});
+
+test('shared generic application pages cannot establish identity', () => {
+  const apply_link = 'https://acme.com/careers/jobs';
+  const result = selectForYouJobs([row('a', { apply_link, location: 'IL' }),
+    row('b', { apply_link, location: 'TX' })], filters({ collapseReposts: true }));
+  expect(result.visibleJobs).toHaveLength(2);
+});
