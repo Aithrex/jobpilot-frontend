@@ -1,0 +1,1 @@
+import{j as e}from"./framework-CqsSyNaX.js";import{c as o}from"./index-CWYzd4ib.js";function m({className:s,...t}){return e.jsx("div",{className:o("animate-pulse rounded-md glass-frost-wash bg-muted",s),...t})}export{m as S};
