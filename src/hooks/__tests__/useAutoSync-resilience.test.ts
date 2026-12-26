@@ -20,6 +20,19 @@ describe('useAutoSync when things go wrong', () => {
   });
   afterEach(() => vi.useRealTimers());
 
+  it('keeps the prior completion time and normal schedule on partial coverage', async () => {
+    const onSync = vi.fn().mockResolvedValueOnce('ok').mockResolvedValue('partial');
+    const { result } = renderHook(() =>
+      useAutoSync({ enabled: true, intervalMs: THIRTY_MIN, isBusy: false, onSync }));
+    await advance(0);
+    const previous = result.current.lastSyncedAt;
+    await advance(THIRTY_MIN + MIN);
+    expect(result.current.lastSyncedAt).toBe(previous);
+    expect(onSync).toHaveBeenCalledTimes(2);
+    await advance(THIRTY_MIN);
+    expect(onSync).toHaveBeenCalledTimes(3);
+  });
+
   it('retries a failed refresh after 1 minute, then 2, keeping the list', async () => {
     const onSync = vi.fn().mockResolvedValueOnce('ok').mockResolvedValue('error');
     const { result } = renderHook(() =>

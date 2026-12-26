@@ -3,7 +3,7 @@ import { viewerTzOffsetMinutes } from '@/lib/viewerTimezone';
 
 export type SyncReason = 'initial' | 'interval' | 'manual';
 /** What a run reports back. `error` schedules an early retry with backoff. */
-export type SyncOutcome = 'ok' | 'error' | 'skipped' | void;
+export type SyncOutcome = 'ok' | 'partial' | 'error' | 'skipped' | void;
 
 /** First retry after a failed refresh; doubles each time, up to the interval. */
 const RETRY_BASE_MS = 60 * 1000;
@@ -141,7 +141,9 @@ export function useAutoSync({
     }
     failuresRef.current = 0;
     setFailures(0);
-    setLastSyncedAt(now);
+    // Partial coverage can still show useful roles. Keep the last complete
+    // sync time without immediately retrying unavailable employers.
+    if (outcome !== 'partial') setLastSyncedAt(now);
     setNextSyncAt(dueAfter(now));
   }, [dueAfter, intervalMs]);
 

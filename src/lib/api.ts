@@ -2143,9 +2143,14 @@ class ApiService {
       endpoint?: (jobId: string) => string;
       skipAuth?: boolean;
       guest?: GuestCapability;
+      board?: boolean;
     },
   ): Promise<ApiResponse<T>> {
     const pollInterval = 2000;
+    // Check the three board sources sooner while short scans can still finish.
+    // Back off even if the server returns instantly. Errors always wait 2 s.
+    const earlyDelays = pollOpts?.board ? [500, 750, 1000, 1000, 1000] : [];
+    let earlyCheck = 0;
     const startTime = Date.now();
     let consecutiveErrors = 0;
     const maxConsecutiveErrors = 3;
@@ -2222,7 +2227,8 @@ class ApiService {
           // Callback errors should never abort polling.
         }
       }
-      await new Promise((resolve) => setTimeout(resolve, pollInterval));
+      const delay = Date.now() - startTime < 4000 ? earlyDelays[earlyCheck++] ?? pollInterval : pollInterval;
+      await new Promise((resolve) => setTimeout(resolve, delay));
     }
 
     return { error: 'Request timed out. Please try again.' };
@@ -4407,6 +4413,8 @@ class ApiService {
       900000,
       undefined,
       onPartial,
+      undefined,
+      { board: params.board === 'for_you' },
     );
   }
 
@@ -4446,6 +4454,8 @@ class ApiService {
       900000,
       undefined,
       onPartial,
+      undefined,
+      { board: params.board === 'for_you' },
     );
   }
 
@@ -4486,6 +4496,8 @@ class ApiService {
       900000,
       undefined,
       onPartial,
+      undefined,
+      { board: params.board === 'for_you' },
     );
   }
 
