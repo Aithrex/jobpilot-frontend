@@ -204,3 +204,83 @@ describe('a background refresh', () => {
     expect(result.current.pendingNewCount).toBe(0);
   });
 });
+
+describe('overlapping explicit searches', () => {
+  it('starts all sources before the preview and never replaces a finished source', async () => {
+    const { result, rerender } = await opened();
+    seed.titles = ['Designer'];
+    rerender();
+    let preview!: (response: ReturnType<typeof board>) => void;
+    api.getBoardSnapshot.mockImplementationOnce(() => new Promise(resolve => { preview = resolve; }));
+    let finish!: (response: { data: ReturnType<typeof tab> }) => void;
+    api.searchWorkdayJobs.mockResolvedValueOnce({ data: tab('final') });
+    api.searchCareerPagesJobs.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    api.searchMncJobs.mockResolvedValueOnce({ error: 'down' });
+    let scan!: ReturnType<typeof result.current.run>;
+    await act(async () => { scan = result.current.run(true, {}, 'manual'); });
+    for (const fn of [api.searchWorkdayJobs, api.searchCareerPagesJobs, api.searchMncJobs]) {
+      expect(fn).toHaveBeenCalledTimes(1);
+    }
+    expect(ids(result.current.jobs)).toEqual(['final']);
+    await act(async () => { preview(board(['early'])); });
+    expect(ids(result.current.jobs)).toEqual(['c1', 'final', 'm1']);
+    expect(result.current.states.careers.loading).toBe(true);
+    expect(result.current.states.mncs.error).toBeTruthy();
+    await act(async () => {
+      api.searchCareerPagesJobs.mock.calls[0][1](tab('unscored'));
+    });
+    expect(ids(result.current.jobs)).toEqual(['c1', 'final', 'm1']);
+    await act(async () => {
+      finish({ data: tab('done') });
+      expect(await scan).toBe('partial');
+    });
+    expect(result.current.loading).toBe(false);
+    expect(result.current.builtAt).toBeNull();
+    expect(ids(result.current.jobs)).toEqual(['done', 'final', 'm1']);
+  });
+
+  it('finishes without waiting for the preview and ignores it after completion', async () => {
+    const { result } = renderHook(() => useCombinedJobs(true));
+    let preview!: (response: ReturnType<typeof board>) => void;
+    api.getBoardSnapshot.mockImplementationOnce(() => new Promise(resolve => { preview = resolve; }));
+    api.searchWorkdayJobs.mockResolvedValueOnce({ data: tab('final') });
+    api.searchCareerPagesJobs.mockResolvedValueOnce({ data: tab() });
+    api.searchMncJobs.mockResolvedValueOnce({ data: tab() });
+    await act(async () => { void result.current.run(true, {}, 'manual'); });
+    expect(result.current.loading).toBe(false);
+    await act(async () => { preview(board(['early'])); });
+    expect(ids(result.current.jobs)).toEqual(['final']);
+    expect(result.current.preview).toBe(false);
+  });
+
+  it('keeps valid cards and flags failed employers in a fresh stored board without resubmitting', async () => {
+    const { result } = renderHook(() => useCombinedJobs(true));
+    const fresh = board(['w1']);
+    Object.assign(fresh.data.sources.mncs, { diagnostics: { task_errors: 1 } });
+    api.getBoardSnapshot.mockResolvedValueOnce(fresh);
+    await act(async () => { expect(await result.current.run(false, {}, 'initial')).toBe('partial'); });
+    expect(api.searchMncJobs).not.toHaveBeenCalled();
+    expect(ids(result.current.jobs)).toEqual(['c1', 'm1', 'w1']);
+    expect(result.current.states.mncs.error).toBeTruthy();
+    expect(result.current.states.workday.error).toBeNull();
+    api.getBoardSnapshot.mockResolvedValueOnce(board(['w1']));
+    await act(async () => { expect(await result.current.run(false, {}, 'interval')).toBe('ok'); });
+    expect(result.current.states.mncs.error).toBeNull();
+  });
+
+  it('reports an incomplete background refresh and retains older cards for failed sources', async () => {
+    const { result } = await opened();
+    const previousBuild = result.current.builtAt;
+    api.getBoardSnapshot.mockResolvedValueOnce({ error: 'not found' });
+    api.searchWorkdayJobs.mockResolvedValueOnce({ data: { ...tab('w2'), tenants_total: 2 } });
+    api.searchCareerPagesJobs.mockResolvedValueOnce({ data: { ...tab('stream'), streaming: true } });
+    api.searchMncJobs.mockResolvedValueOnce({ data: tab('m2') });
+    await act(async () => { expect(await result.current.run(false, {}, 'interval')).toBe('partial'); });
+    expect(result.current.states.workday.error).toBeTruthy();
+    expect(result.current.states.careers.error).toBeTruthy();
+    expect(result.current.pendingNewCount).toBe(2);
+    act(() => result.current.applyPending());
+    expect(ids(result.current.jobs)).toEqual(['c1', 'm2', 'w2']);
+    expect(result.current.builtAt).toBe(previousBuild);
+  });
+});

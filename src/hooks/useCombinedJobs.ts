@@ -107,8 +107,23 @@ function sameTitles(a: string[], b: string[]): boolean {
 }
 
 type ScanOptions = { location?: string; remoteOnly?: boolean; usOnly?: boolean };
-type SnapshotKind = 'fresh' | 'shown' | 'preview' | 'none';
-type SnapshotJobs = Partial<Record<SourceKey, WorkdayJob[]>>;
+type SnapshotKind = 'fresh' | 'partial' | 'shown' | 'preview' | 'none';
+function snapshotProgress() {
+  return {
+    jobs: {} as Partial<Record<SourceKey, WorkdayJob[]>>,
+    finished: new Set<SourceKey>(),
+    closed: false,
+  };
+}
+
+type SnapshotProgress = ReturnType<typeof snapshotProgress>;
+
+function coverageError(data: WorkdayJobsResult): string | null {
+  if (data.errors?.length || (data.diagnostics?.task_errors ?? 0) > 0 || data.tenants_done < data.tenants_total) {
+    return 'Some employers could not be checked.';
+  }
+  return null;
+}
 
 function boardParams(titles: string[], opts?: ScanOptions): WorkdayJobsParams {
   return {
@@ -243,22 +258,14 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
   const requestId = useRef(0);
   const queuedRef = useRef<{
     key: string;
-    got: SnapshotJobs;
+    progress: SnapshotProgress;
     read: Promise<SnapshotKind>;
   } | null>(null);
   const [arrivedIds, setArrivedIds] = useState<ReadonlySet<string>>(() => new Set());
 
-  /** Render one finished tab - from a scan or from the stored board. */
-  const applyResult = useCallback((key: SourceKey, data: WorkdayJobsResult) => {
-    if (stagingRef.current && stagedRef.current) {
-      stagedRef.current = { ...stagedRef.current, [key]: data.jobs ?? [] };
-      return;
-    }
-    setSources((s) => ({ ...s, [key]: data.jobs ?? [] }));
-    // Absent on an older backend - and then it must not keep a previous
-    // scan's counts, which would describe a different result set.
-    setPolicies((p) => ({ ...p, [key]: data.policy ?? null }));
-    setStates((s) => ({
+  const applyResult = useCallback((key: SourceKey, data: WorkdayJobsResult, provisional = false) => {
+    // A preview arriving during a scan must not reset progress or errors.
+    if (!provisional) setStates((s) => ({
       ...s,
       [key]: {
         loading: false,
@@ -266,9 +273,15 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
         tenantsTotal: data.tenants_total ?? 0,
         withResults: data.tenants_with_results ?? 0,
         cacheHit: !!data.cache_hit,
-        error: null,
+        error: coverageError(data),
       },
     }));
+    if (stagingRef.current && stagedRef.current) {
+      stagedRef.current = { ...stagedRef.current, [key]: data.jobs };
+      return;
+    }
+    setSources((s) => ({ ...s, [key]: data.jobs }));
+    setPolicies((p) => ({ ...p, [key]: data.policy ?? null }));
     if (data.resume_skill_count != null) setResumeSkillCount(data.resume_skill_count);
     setHasResult(true);
   }, []);
@@ -278,15 +291,15 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
       key: SourceKey,
       fn: typeof apiService.searchWorkdayJobs,
       params: WorkdayJobsParams,
-      keepPreview: boolean,
+      progress: SnapshotProgress,
       isCurrent: () => boolean,
     ) => {
-      // A staged (background) refresh is quiet: the list and its status line
-      // stay as they are while it runs.
+      // A staged refresh updates the cards quietly but still reports failures.
       const quiet = stagingRef.current;
       if (!quiet) setStates((s) => ({ ...s, [key]: { ...EMPTY_STATE, loading: true } }));
       const onPartial = (partial: WorkdayJobsResult) => {
-        if (!isCurrent()) return;
+        if (!isCurrent() || progress.closed || progress.finished.has(key)) return;
+        const keepPreview = !!progress.jobs[key];
         // An incomplete scan may lack scores or disappear on failure. Keep
         // that source's preview until its final, scored answer arrives.
         if (partial?.jobs?.length && !keepPreview && !quiet) {
@@ -310,31 +323,31 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
       } catch {
         resp = undefined;
       }
-      if (!isCurrent()) return false;
-      if (resp?.error || !Array.isArray(resp?.data?.jobs) || resp.data.ok === false) {
-        if (quiet) return false;
+      if (!isCurrent()) return 'skipped';
+      if (resp?.error || !Array.isArray(resp?.data?.jobs) || resp.data.ok === false || resp.data.streaming) {
         setStates((s) => ({
           ...s,
           [key]: { ...s[key], loading: false, error: resp?.error || 'We could not finish the search. Please try again.' },
         }));
-        return false;
+        return 'error';
       }
+      progress.finished.add(key);
       applyResult(key, resp.data);
-      return true;
+      return coverageError(resp.data) ? 'partial' : 'ok';
     },
     [applyResult],
   );
 
   /**
    * Show the board the server already built for these params. Returns
-   * 'fresh' (it is the answer), 'shown' (rendered, but a scan should follow)
+   * 'fresh' or 'partial' (completed read), 'shown' (stale, a scan should follow),
    * 'preview' (stream the full results over it), or 'none'. A failed read
    * is just "nothing stored".
    */
   const loadSnapshot = useCallback(
     async (
       params: WorkdayJobsParams,
-      got: SnapshotJobs,
+      progress: SnapshotProgress,
       mode: 'opening' | 'background' | 'forced',
       isCurrent: () => boolean,
     ): Promise<SnapshotKind> => {
@@ -344,7 +357,7 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
         snap = (await apiService.getBoardSnapshot(
           allowPreview ? { ...params, include_preview: true } : params,
         )).data;
-        if (!isCurrent() || (snap?.preview && !allowPreview)) return 'none';
+        if (progress.closed || !isCurrent() || (snap?.preview && !allowPreview)) return 'none';
       } catch {
         return 'none';
       }
@@ -354,19 +367,27 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
       }
       if (!snap?.available) return 'none';
       let shown = false;
-      for (const key of ['workday', 'careers', 'mncs'] as SourceKey[]) {
+      let incomplete = false;
+      const provisional = !!snap.preview || mode === 'forced';
+      for (const key of ['workday', 'careers', 'mncs'] as const) {
+        if (progress.finished.has(key)) continue;
         const data = snap.sources?.[key];
-        if (data && data.ok !== false && Array.isArray(data.jobs) && (!snap.preview || data.jobs.length)) {
-          applyResult(key, data);
-          got[key] = data.jobs;
+        if (data && data.ok !== false && !data.streaming && Array.isArray(data.jobs) && (!snap.preview || data.jobs.length)) {
+          applyResult(key, data, provisional);
+          progress.jobs[key] = data.jobs;
+          if (coverageError(data)) incomplete = true;
           shown = true;
+        } else if (snap.fresh && !provisional) {
+          incomplete = true;
+          setStates((s) => ({ ...s, [key]: { ...EMPTY_STATE, error: 'Source unavailable.' } }));
         }
       }
       if (!shown) return 'none';
-      if (snap.preview || mode === 'forced') {
+      if (provisional) {
         setPreview(true);
         return 'preview';
       }
+      if (snap.fresh && incomplete) return 'partial';
       const built = snap.built_at ? Date.parse(snap.built_at) : NaN;
       if (stagingRef.current) stagedBuiltRef.current = Number.isFinite(built) ? built : null;
       else setBuiltAt(Number.isFinite(built) ? built : null);
@@ -407,8 +428,8 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
     setSearching(true);
     setRefreshing(false);
     setLastScanTitles(next);
-    const got: SnapshotJobs = {};
-    queuedRef.current = { key, got, read: loadSnapshot(params, got, 'forced', isCurrent) };
+    const progress = snapshotProgress();
+    queuedRef.current = { key, progress, read: loadSnapshot(params, progress, 'forced', isCurrent) };
   }, [loadSnapshot, resetBoard]);
 
   const run = useCallback(
@@ -451,11 +472,14 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
       stagedRef.current = staged ? { ...sourcesRef.current } : null;
       stagedBuiltRef.current = null;
       let outcome: SyncOutcome = 'ok';
+      const progress = prepared?.progress ?? snapshotProgress();
       try {
-        const got = prepared?.got ?? {};
-        const snapshot = bypass && !changed && hasResultRef.current
-          ? 'none'
-          : await (prepared?.read ?? loadSnapshot(params, got, mode, isCurrent));
+        // Only explicit searches always need all three scans. Their preview
+        // can race the scans without blocking dispatch or completion.
+        const read = bypass && !changed && hasResultRef.current
+          ? null
+          : prepared?.read ?? loadSnapshot(params, progress, mode, isCurrent);
+        const snapshot = !bypass && read ? await read : 'none';
         if (!isCurrent()) return 'skipped';
         if (snapshot === 'shown' && !staged) {
           // A stored board is on screen but due for an update (owner,
@@ -464,14 +488,13 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
           staged = true;
           setSearching(false);
           stagingRef.current = true;
-          stagedRef.current = { ...sourcesRef.current, ...got };
+          stagedRef.current = { ...sourcesRef.current, ...progress.jobs };
           setRefreshing(true);
         }
-        if (bypass || snapshot !== 'fresh') {
-          const scan = (key: SourceKey, fn: typeof apiService.searchWorkdayJobs) => {
-            const keepPreview = snapshot === 'preview' && !!got[key];
-            return runOne(key, fn.bind(apiService), { ...params, force_refresh: bypass }, keepPreview, isCurrent);
-          };
+        if (snapshot === 'partial') outcome = 'partial';
+        else if (snapshot !== 'fresh') {
+          const scan = (key: SourceKey, fn: typeof apiService.searchWorkdayJobs) =>
+            runOne(key, fn.bind(apiService), { ...params, force_refresh: bypass }, progress, isCurrent);
           const results = await Promise.all([
             scan('workday', apiService.searchWorkdayJobs),
             scan('careers', apiService.searchCareerPagesJobs),
@@ -479,11 +502,13 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
           ]);
           if (!isCurrent()) return 'skipped';
           // Keeping a stale snapshot on screen must not reset its age.
-          if (results.every((ok) => !ok)) outcome = 'error';
+          if (results.every((status) => status === 'error')) outcome = 'error';
+          else if (results.some((status) => status !== 'ok')) outcome = 'partial';
           else if (staged) stagedBuiltRef.current = Date.now();
           else setBuiltAt(Date.now());
         }
       } finally {
+        progress.closed = true;
         runningRef.current = false;
         stagingRef.current = false;
         setSearching(false);
