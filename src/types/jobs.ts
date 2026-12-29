@@ -670,6 +670,8 @@ export interface WorkdayJobsParams {
   /** Server-side US country facet on every tenant. Defaults to true. */
   us_only?: boolean;
   force_refresh?: boolean;
+  /** Explicit recovery of failed large employers within the same search. */
+  retry_failed?: boolean;
   /** Which surface sent the scan. `for_you` scans are stored as that user's
    *  board snapshot and kept warm by the server's 30-minute refresh. */
   board?: 'for_you';

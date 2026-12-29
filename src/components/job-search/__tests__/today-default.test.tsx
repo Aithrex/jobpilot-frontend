@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, test, vi } from 'vitest';
@@ -8,6 +8,7 @@ import { useJobSearch } from '@/hooks/useJobSearch';
 import type { WorkdayJob } from '@/types/jobs';
 
 const state = vi.hoisted(() => ({ jobs: [] as WorkdayJob[], loading: false, refreshing: false, preview: false, scanned: 'Backend Engineer' }));
+const recovery = vi.hoisted(() => ({ incomplete: 0, run: vi.fn() }));
 vi.mock('@/hooks/useJobTitles', () => ({ useJobTitles: () => ({
   experienceView: null, reviewTitles: [], resolveReview: vi.fn(),
   resumeSync: null, undoResumeSync: vi.fn(), syncRevision: 0,
@@ -17,7 +18,9 @@ vi.mock('@/hooks/useCombinedJobs', () => ({
   useCombinedJobs: () => ({ jobs: state.jobs, ready: true, loading: state.loading, preview: state.preview, refreshing: state.refreshing, hasResult: true,
     lastScanTitles: [state.scanned], titles: ['Data Analyst'],
     canSearch: true, resumeSkillCount: 5, progress: { done: 3, total: 3 },
-    states: { workday: {}, careers: {}, mncs: {} }, run: vi.fn(), builtAt: 1 }),
+    states: { workday: {}, careers: {}, mncs: {
+      error: recovery.incomplete ? 'partial' : null, incompleteEmployers: recovery.incomplete,
+    } }, run: recovery.run, builtAt: 1 }),
 }));
 vi.mock('@/hooks/useAutoSync', () => ({ useAutoSync: () => ({ lastSyncedAt: 1, sync: vi.fn() }) }));
 vi.mock('@/lib/api', () => ({ apiService: {
@@ -52,12 +55,28 @@ function mount() {
 }
 
 beforeEach(() => {
+  recovery.incomplete = 0;
+  recovery.run.mockReset();
   state.loading = false;
   state.preview = false;
   state.refreshing = false;
   state.scanned = 'Backend Engineer';
   localStorage.clear();
   sessionStorage.clear();
+});
+
+test('explains partial large-employer coverage and retries without hiding the visible jobs', async () => {
+  state.jobs = rows(3, 0, 't');
+  recovery.incomplete = 1;
+  mount();
+  await waitFor(() => expect(screen.getAllByTestId('job-card')).toHaveLength(3));
+  expect(screen.getByTestId('jobs-source-failed')).toHaveTextContent("We couldn't finish checking 1 large employer.");
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(recovery.run).toHaveBeenCalledWith(true, undefined, 'retry');
+  recovery.incomplete = 0;
+  act(() => feed.setSearch('Role'));
+  expect(screen.queryByTestId('jobs-source-failed')).not.toBeInTheDocument();
+  expect(screen.getAllByTestId('job-card')).toHaveLength(3);
 });
 
 test('a thin Today still opens on Today, with no widening notice', async () => {

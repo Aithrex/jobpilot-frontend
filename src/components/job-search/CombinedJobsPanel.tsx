@@ -143,6 +143,7 @@ export function CombinedJobsPanel({
     remoteOnly,
     lastSyncedAt,
     sync,
+    run,
     ensureStarted,
     setCustomizeOpen,
     search,
@@ -195,6 +196,8 @@ export function CombinedJobsPanel({
   const failedSources = (['workday', 'careers', 'mncs'] as const).filter(
     (key) => !!states?.[key] && !states[key].loading && !!states[key].error,
   );
+  const incompleteEmployers = failedSources.length === 1 && failedSources[0] === 'mncs'
+    ? states.mncs.incompleteEmployers ?? 0 : 0;
   // A string, so the effects below re-run when the CHOICE changes, not when
   // an equal array is rebuilt.
   const seniorityKey = JSON.stringify([seniorityLevels, includeUnknown]);
@@ -640,11 +643,14 @@ export function CombinedJobsPanel({
           data-testid="jobs-source-failed"
         >
           <AlertCircle className="h-3.5 w-3.5 shrink-0 text-warning" aria-hidden />
-          <span>
-            Some jobs could not load ({failedSources.map((k) => SOURCE_LABEL[k]).join(', ')}). Showing
-            the rest.
+          <span className="min-w-0 flex-1">
+            {incompleteEmployers > 0
+              ? `We couldn't finish checking ${incompleteEmployers} large ${incompleteEmployers === 1 ? 'employer' : 'employers'}.`
+              : `We couldn't load all jobs from ${failedSources.map((k) => SOURCE_LABEL[k]).join(', ')}.`}
           </span>
-          <Button type="button" size="sm" variant="outline" className="hit-target h-8 text-xs" onClick={() => sync(true)}>
+          <Button type="button" size="sm" variant="outline" className="hit-target h-8 text-xs"
+            disabled={refreshing || offline || searchQueued || !canSearch}
+            onClick={() => void run(true, undefined, 'retry')}>
             Try again
           </Button>
         </div>
