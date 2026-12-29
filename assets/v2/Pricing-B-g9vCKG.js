@@ -1,0 +1,1 @@
+import{j as e}from"./framework-CqsSyNaX.js";import{P as r}from"./PublicPageShell-C7PyU1f9.js";import{J as a,K as i,N as s}from"./index-Cebp2Z7F.js";function n(){return e.jsxs(r,{children:[e.jsx(a,{variant:"full",headingLevel:"h1"}),e.jsx(i,{}),e.jsx(s,{fallbackHref:"/register",fallbackLabel:"Create free account"})]})}export{n as default};
