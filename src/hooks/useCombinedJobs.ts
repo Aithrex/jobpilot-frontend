@@ -18,6 +18,7 @@ import type { SyncOutcome, SyncReason } from '@/hooks/useAutoSync';
  */
 
 type SourceKey = 'workday' | 'careers' | 'mncs';
+type BoardRunReason = SyncReason | 'retry';
 
 interface SourceState {
   loading: boolean;
@@ -25,6 +26,7 @@ interface SourceState {
   tenantsTotal: number;
   withResults: number;
   cacheHit: boolean;
+  incompleteEmployers?: number;
   error: string | null;
 }
 
@@ -192,7 +194,7 @@ export interface CombinedJobsController {
   run: (
     force: boolean,
     opts?: ScanOptions,
-    reason?: SyncReason,
+    reason?: BoardRunReason,
   ) => Promise<SyncOutcome>;
   /** Read the next search while an earlier full scan finishes. */
   prepareSearch: (opts?: ScanOptions) => void;
@@ -273,6 +275,7 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
         tenantsTotal: data.tenants_total ?? 0,
         withResults: data.tenants_with_results ?? 0,
         cacheHit: !!data.cache_hit,
+        incompleteEmployers: data.diagnostics?.task_errors,
         error: coverageError(data),
       },
     }));
@@ -436,7 +439,7 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
     async (
       force: boolean,
       opts?: ScanOptions,
-      reason?: SyncReason,
+      reason?: BoardRunReason,
     ) => {
       // Snapshot the ref the moment the scan starts so all three sources search
       // the exact same title set, even if the user keeps editing mid-scan.
@@ -457,26 +460,33 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
       // Opening or changing the search can return a scored preview on a
       // cache miss. Do not request one when the reader already has results.
       // An explicit sync always runs a complete scan, even on a cache hit.
-      const bypass = force && reason === 'manual';
+      // A retry belongs to the displayed search. An edit always needs all
+      // three sources, even if only one failed on the previous search.
+      const retry = reason === 'retry' && !changed;
+      const bypass = (force && reason === 'manual') || reason === 'retry';
       const mode = bypass ? 'forced' : changed || !hasResultRef.current ? 'opening' : 'background';
 
       // The 30-minute tick is STAGED once something is on screen: what it
       // brings is compared with what the reader is looking at, and only roles
       // they have not seen are offered ("5 new roles"), never reshuffled in.
       // "Check now" (manual, not forced) is staged too: it offers what is new.
-      let staged = !changed && (reason === 'interval' || (reason === 'manual' && !force)) && hasResultRef.current;
+      let staged = retry ? !!stagedRef.current
+        : !changed && (reason === 'interval' || (reason === 'manual' && !force)) && hasResultRef.current;
       setPendingNewIds([]);
       setSearching(!staged);
       stagingRef.current = staged;
       if (staged) setRefreshing(true);
-      stagedRef.current = staged ? { ...sourcesRef.current } : null;
+      if (!retry) stagedRef.current = staged ? { ...sourcesRef.current } : null;
       stagedBuiltRef.current = null;
       let outcome: SyncOutcome = 'ok';
       const progress = prepared?.progress ?? snapshotProgress();
+      // Keep scored cards until a retry finishes. A failed poll may have
+      // streamed only a small, unscored subset of the original cards.
+      if (retry) progress.jobs = { ...sourcesRef.current };
       try {
         // Only explicit searches always need all three scans. Their preview
         // can race the scans without blocking dispatch or completion.
-        const read = bypass && !changed && hasResultRef.current
+        const read = retry || (bypass && !changed && hasResultRef.current)
           ? null
           : prepared?.read ?? loadSnapshot(params, progress, mode, isCurrent);
         const snapshot = !bypass && read ? await read : 'none';
@@ -493,8 +503,13 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
         }
         if (snapshot === 'partial') outcome = 'partial';
         else if (snapshot !== 'fresh') {
-          const scan = (key: SourceKey, fn: typeof apiService.searchWorkdayJobs) =>
-            runOne(key, fn.bind(apiService), { ...params, force_refresh: bypass }, progress, isCurrent);
+          const scan = (key: SourceKey, fn: typeof apiService.searchWorkdayJobs) => {
+            if (retry && !states[key].error) return 'ok' as const;
+            return runOne(key, fn.bind(apiService), {
+              ...params, force_refresh: bypass,
+              ...(retry && key === 'mncs' ? { retry_failed: true } : {}),
+            }, progress, isCurrent);
+          };
           const results = await Promise.all([
             scan('workday', apiService.searchWorkdayJobs),
             scan('careers', apiService.searchCareerPagesJobs),
@@ -504,8 +519,10 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
           // Keeping a stale snapshot on screen must not reset its age.
           if (results.every((status) => status === 'error')) outcome = 'error';
           else if (results.some((status) => status !== 'ok')) outcome = 'partial';
-          else if (staged) stagedBuiltRef.current = Date.now();
-          else setBuiltAt(Date.now());
+          else if (!retry) {
+            if (staged) stagedBuiltRef.current = Date.now();
+            else setBuiltAt(Date.now());
+          }
         }
       } finally {
         progress.closed = true;
@@ -556,7 +573,7 @@ export function useCombinedJobs(enabled = true): CombinedJobsController {
       }
       return outcome;
     },
-    [runOne, loadSnapshot, resetBoard],
+    [runOne, loadSnapshot, resetBoard, states],
   );
 
   const applyPending = useCallback(() => {

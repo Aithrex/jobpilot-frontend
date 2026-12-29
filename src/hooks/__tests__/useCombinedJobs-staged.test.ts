@@ -268,6 +268,34 @@ describe('overlapping explicit searches', () => {
     expect(result.current.states.mncs.error).toBeNull();
   });
 
+  it('retries only incomplete large employers without losing cards or redating the whole board', async () => {
+    seed.titles = ['DevOps Engineer', ...Array.from({ length: 39 }, (_, i) => `Platform Engineer ${i}`)];
+    const { result } = renderHook(() => useCombinedJobs(true));
+    const fresh = board(['w1']);
+    Object.assign(fresh.data.sources.mncs, { tenants_total: 8, tenants_done: 8, diagnostics: { task_errors: 1 } });
+    api.getBoardSnapshot.mockResolvedValueOnce(fresh);
+    await act(async () => { expect(await result.current.run(false, {}, 'initial')).toBe('partial'); });
+    const previousBuild = result.current.builtAt;
+    api.searchMncJobs.mockImplementationOnce(async (_, partial) => {
+      partial({ ...tab('temporary'), streaming: true });
+      return { error: 'down' };
+    });
+    await act(async () => { expect(await result.current.run(true, {}, 'retry')).toBe('partial'); });
+    expect(ids(result.current.jobs)).toEqual(['c1', 'm1', 'w1']);
+    expect(result.current.states.mncs.error).toBeTruthy();
+    api.searchMncJobs.mockResolvedValueOnce({ data: tab('m1', 'm2') });
+    await act(async () => { expect(await result.current.run(true, {}, 'retry')).toBe('ok'); });
+    expect(api.searchMncJobs).toHaveBeenCalledWith(expect.objectContaining({
+      retry_failed: true, force_refresh: true, titles: seed.titles, board: 'for_you',
+    }), expect.any(Function));
+    expect(api.searchCareerPagesJobs).not.toHaveBeenCalled();
+    expect(api.searchWorkdayJobs).not.toHaveBeenCalled();
+    expect(api.getBoardSnapshot).toHaveBeenCalledTimes(1);
+    expect(result.current.states.mncs.error).toBeNull();
+    expect(result.current.builtAt).toBe(previousBuild);
+    expect(ids(result.current.jobs)).toEqual(['c1', 'm1', 'm2', 'w1']);
+  });
+
   it('reports an incomplete background refresh and retains older cards for failed sources', async () => {
     const { result } = await opened();
     const previousBuild = result.current.builtAt;
